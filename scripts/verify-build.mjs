@@ -119,8 +119,8 @@ for (const label of ['홈', '일정', '공지', '회원 관리', '반기 집계'
 // count to 일정; the member home bundles the votes still to answer.
 const demoHome = openDemo(() => '#home').html;
 assert.match(demoHome, /진행 중인 일정 \d+개/);
-assert.match(demoHome, /<section class="panel now-card" aria-labelledby="next-event-title"/);
-assert.match(demoHome, /<ol class="now-steps" aria-label="일정 진행 \d\/4단계: [^"]+">/);
+// The 운영 홈's first card is the members' vote card (사용자 요청 2026-11-29).
+assert.match(demoHome, /<div id="home-now">\s*<article class="public-share-card vote-card" aria-labelledby="member-next-title">/);
 assert.match(demoHome, /<div id="home-flows"><div class="home-flows"><a class="event-link" href="#events" data-route="events"><span><strong>다른 일정<\/strong><\/span><small>\d+개<\/small><svg[^]*?<\/svg><\/a><\/div><\/div>/);
 for (const gone of ['class="featured"', 'poll-dashboard', 'dashboard-metrics']) assert(!demoHome.includes(gone), `the home no longer draws ${gone}`);
 // The member home shares the live member home's markup and stylesheet (worker/public/views.mjs homeScreen).

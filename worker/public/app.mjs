@@ -1,7 +1,7 @@
 import './form-pickers.js';
 import {
   accountActions, adminHome, adminMenu, adminShell, appSections, attendanceForm, attendanceRow, attendanceCount, brand, button,
-  countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, homeFlows, homeNow, noticeMenu,
+  countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, noticeMenu,
   icon, loader, loadingPage, menuIcon, messagePage,
   guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberFilterMenu, memberNoticesScreen, memberRowMenu, memberDetailScreen, memberScreen, emptyMemberFilter, resetBirthdayForm, memberRecordScreen, membersScreen, peopleScreen, personScreen,
   memberVoteScreen, noticeForm, noticeScreen, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
@@ -10,7 +10,8 @@ import {
 import { shuttlecockMark, spinShuttlecocks } from './shuttlecock.mjs';
 import { loadingKind } from './skeleton.mjs';
 import { flowOrder, koreanNow, memberOrder } from './flow.mjs';
-import { animateCalendarFold, calendarTarget, redrawCalendar } from './calendar.mjs';
+import { animateCalendarFold, calendarHints, calendarTarget, redrawCalendar } from './calendar.mjs';
+calendarHints();
 
 const main = document.querySelector('#main');
 const account = document.querySelector('#account');
@@ -71,6 +72,7 @@ const state = {
   user: null,
   section: 'home',
   selectedEvent: null,
+  upcoming: null,
   selectedMember: null,
   selectedPerson: null,
   roster: null,
@@ -89,7 +91,6 @@ const state = {
   // 일정 화면의 내 응답 (views.mjs eventScreen): unfolded by the organiser or by 지금 하기 on the 운영 홈; a save redraws it open.
   myVoteOpen: false,
   admin: null,
-  upcoming: null,
   last: null,
   listing: { events: [], notices: [] },
   detail: null,
@@ -363,8 +364,11 @@ async function load() {
     state.selectedEvent = null;
   }
   if (state.section === 'home') {
-    // The big card is the first of the 진행 중인 일정 (FLOW.md, flow.mjs); the rest are listed under it.
-    const [first] = flowOrder(events, koreanNow());
+    // The big card is the same vote card as the members' home (사용자 요청 2026-11-29): organisers vote as members.
+    // With no event members can see (only 공개 전 or 마무리 전 ones), it is the 지금 할 일 card of the first of those.
+    await loadHomeVote();
+    const now = koreanNow();
+    const [first] = memberOrder(state.listing.events, now).length ? [] : flowOrder(events, now);
     state.upcoming = first ? await request(adminEventPath(first.id)) : null;
     // 지난 회차 is the latest event whose 마무리 is confirmed; unfinished ones are among the 진행 중인 일정.
     // A side panel: if it cannot load, the rest of the home still shows (only that panel says so).
@@ -437,7 +441,7 @@ function sectionScreen(voteSaved) {
     return section === 'notices' ? memberNoticesScreen(state.listing) : homeScreen(state.listing, club, user, state.homeVote && { ...state.homeVote, voteSaved });
   }
   if (section === 'vote') return memberVoteScreen(state.event, state.vote, state.eligible, voteSaved, true, { staff: true });
-  if (section === 'home') return adminHome(state.admin, state.upcoming, state.last, state.listing);
+  if (section === 'home') return adminHome(state.admin, state.homeVote && { ...state.homeVote, voteSaved }, state.last, state.listing, state.upcoming);
   if (section === 'members' && state.selectedMember) {
     const organizer = state.admin.organizers.find(person => person.id === state.selectedMember);
     return state.memberDetail && !state.memberEdit ? memberDetailScreen(state.memberDetail, organizer, state.user.id)
@@ -485,7 +489,7 @@ function clearProtectedView() {
   navigationVersion++;
   busy = false;
   Object.assign(state, {
-    user: null, section: 'home', selectedEvent: null, selectedMember: null, memberDetail: null, memberEdit: false, selectedPerson: null, roster: null, person: null, selectedNotice: null, eventTab: null, admin: null, upcoming: null, last: null, listing: { events: [], notices: [] },
+    user: null, section: 'home', upcoming: null, selectedEvent: null, selectedMember: null, memberDetail: null, memberEdit: false, selectedPerson: null, roster: null, person: null, selectedNotice: null, eventTab: null, admin: null, last: null, listing: { events: [], notices: [] },
     detail: null, event: null, notice: null, vote: null, eligible: false, progress: [], progressGender: 'all', memberFilter: { ...emptyMemberFilter }, calendarMonth: null, calendarDate: '', memberCalendar: null,
   });
   eventSnapshot = null;
@@ -715,22 +719,12 @@ function replaceKeepingFocus(selector, html) {
 
 async function refreshVoteCounts() {
   if (document.hidden || busy || dialog.open || !operating(state.user)) return;
-  const onHome = state.section === 'home';
-  const target = main.querySelector(onHome ? '#home-now' : '#vote-counts');
-  if (!target || (onHome && !state.upcoming?.event)) return;
+  const target = main.querySelector('#vote-counts');
+  if (!target) return;
   try {
-    const [detail, admin] = await Promise.all([
-      request(adminEventPath(onHome ? state.upcoming.event.id : state.selectedEvent)),
-      onHome ? request('/api/admin') : null,
-    ]);
+    const detail = await request(adminEventPath(state.selectedEvent));
     if (target.isConnected && !busy) {
-      if (onHome) {
-        // The card and the schedule count refresh inside #home-now and #home-flows without replaying the arrival.
-        state.upcoming = detail;
-        state.admin = admin;
-        replaceKeepingFocus('.now-card', homeNow(detail, state.listing));
-        replaceKeepingFocus('.home-flows', homeFlows(state.admin.events, detail.event.id));
-      } else {
+      {
         // The names follow the numbers, so the list under them never disagrees; the fold stays as it was.
         state.detail = detail;
         target.innerHTML = voteSummary(detail.roster, detail.event);
@@ -1143,8 +1137,8 @@ async function doAction(action, itemId, tab) {
     case 'cancel-vote': {
       const { vote, counts } = await request(votePath(), 'PUT', { slot: null, lunch: false });
       state.vote = vote;
-      if (operating(state.user) && state.section !== 'vote') await loadEvent();
-      else if (state.section === 'home' && state.homeVote) Object.assign(state.homeVote, { vote, event: { ...state.homeVote.event, counts } });
+      if (state.section === 'home' && state.homeVote) Object.assign(state.homeVote, { vote, event: { ...state.homeVote.event, counts } });
+      else if (operating(state.user) && state.section !== 'vote') await loadEvent();
       else state.event.counts = counts;
       render();
       main.querySelector('[data-form="vote"] input[name="slot"]')?.focus({ preventScroll: true });
@@ -1367,8 +1361,8 @@ async function doSubmit(kind, itemId, data, form) {
       const { vote, counts } = await request(votePath(), 'PUT', { slot: read(data, 'slot'), lunch: data.has('lunch') });
       state.vote = vote;
       // The organisers' 일정 상세 shows the counts with names, so it reloads; members (and the 카톡 vote link, #vote) see counts only.
-      if (operating(state.user) && state.section !== 'vote') await loadEvent();
-      else if (state.section === 'home' && state.homeVote) Object.assign(state.homeVote, { vote, event: { ...state.homeVote.event, counts } });
+      if (state.section === 'home' && state.homeVote) Object.assign(state.homeVote, { vote, event: { ...state.homeVote.event, counts } });
+      else if (operating(state.user) && state.section !== 'vote') await loadEvent();
       else state.event.counts = counts;
       render({ voteSaved: true });
       main.querySelector('[data-form="vote"] button[type="submit"]')?.focus({ preventScroll: true });

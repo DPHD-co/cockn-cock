@@ -550,7 +550,7 @@ export function memberEventsScreen({ events }, monthEvents, user, { month, selec
     <h1 id="member-events" tabindex="-1">일정</h1><div class="list-tools"><span>예정 ${events.length}개</span>${calendarToggle(calendarOpen, icon)}</div>
     ${calendarPanel(calendar + calendarDayPanel(selected, dayRows, { listClass: 'member-records',
       done: calendarEvents(monthEvents.filter(event => event.date === selected), now).every(event => event.done) }))}
-    <div class="calendar-other-dates">${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div>
+    <div class="calendar-other-dates">${rows.length ? `<header class="list-tools"><h2 id="calendar-list-title">계획된 일정</h2></header><ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div>
     </div></section>`;
   // Before sign-in (사용자 결정 2026-11-29) the 일정 tab shows behind frosted glass, out of reach, with one pill in the
   // middle that opens 로그인. A vote link from the 단체방 (#event/<id>) still opens without sign-in (로그인 없이 보기).
@@ -882,16 +882,23 @@ function flowSummary(events) {
 }
 
 // 운영 홈: 지금 할 일 card → 다른 일정 → 최근 공지 → 지난 일정, one column (단순화 3). The current menu names the view.
-export function adminHome({ events, notices }, upcoming, last = null, listing = null) {
+// first: the vote card's event ({ event, vote, eligible, voteSaved }, app.mjs loadHomeVote), the members' home card.
+// upcoming: with no event members can see, the first 진행 중인 일정's detail for the 지금 할 일 card (공개하기, 마무리하기).
+export function adminHome({ events, notices }, first = null, last = null, listing = null, upcoming = null) {
   // 최근 공지: what members see now; a notice in 보관 is not one of them.
   const recent = notices.filter(notice => notice.published).slice(0, 3).map(notice => homeRow('edit-notice', notice.id, `${pinMark(notice)}${esc(notice.title)}`,
     `<time datetime="${esc(notice.date)}">${esc(shortDate(notice.date))}</time>`));
   const day = today();
   const todays = events.filter(event => event.date === day && !event.cancelled).length;
-  return `<div class="home-page">${upcoming?.event.date === day ? '' : todayBox(day, todays, button('일정 더 보기', 'tab', { id: 'event', css: 'text today-more' }))}
+  const [next] = listing ? memberOrder(listing.events, koreanNow()) : [];
+  const big = !next ? homeNow(upcoming, listing, true) : first?.event?.id === next.id
+    ? voteCard({ ...next, ...first.event, pinnedAt: next.pinnedAt }, first.vote, first.eligible, first.voteSaved, true, { home: true })
+    : nextEventCard(next, true);
+  const featured = next ?? upcoming?.event;
+  return `<div class="home-page">${featured?.date === day ? '' : todayBox(day, todays, button('일정 더 보기', 'tab', { id: 'event', css: 'text today-more' }))}
     <header class="list-tools"><h1 tabindex="-1" class="sr-only">운영 홈</h1><p>${esc(flowSummary(events))}</p>${button(`${icon('plus', 17)} 새 일정`, 'new-event', { css: 'secondary small' })}</header>
-    <div id="home-now">${homeNow(upcoming, listing, true)}</div>
-    <div id="home-flows">${homeFlows(events, upcoming?.event.id)}</div>
+    <div id="home-now">${big}</div>
+    <div id="home-flows">${homeFlows(events, featured?.id)}</div>
     ${homeList('최근 공지', 'home-notices-title', recent, '아직 등록한 공지가 없어요.', button('전체 보기', 'tab', { id: 'notices', css: 'text small' }))}
     ${homeLast(last)}
   </div>`;
@@ -986,7 +993,7 @@ function eventList(events, month, calendarOpen, selected) {
       ${calendarToggle(calendarOpen, icon)}</header>
     ${calendarPanel(calendar + calendarDayPanel(selected, dayRows, { action: add, done: dayDone }))}
     <div class="calendar-other-dates">
-    ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : selected ? '' : '<p class="muted home-empty">진행 중인 일정이 없어요.</p>'}
+    ${rows.length ? `<header class="list-tools"><h2 id="calendar-list-title">계획된 일정</h2></header><ul class="event-list">${rows.join('')}</ul>` : selected ? '' : '<p class="muted home-empty">진행 중인 일정이 없어요.</p>'}
     ${pastRows.length ? `<details class="event-past"><summary>끝난 일정 ${pastRows.length}개${icon('chevron-right', 16)}</summary><ul class="event-list">${pastRows.join('')}</ul></details>` : ''}</div>`;
 }
 

@@ -373,6 +373,12 @@ p { line-height: 1.58; }
 .calendar-selection .btn:hover { background: color-mix(in srgb, var(--calendar-selected) 70%, var(--surface)); }
 .calendar-selection > ul { margin-top: var(--space-8); }
 .calendar-other-dates { display: grid; gap: var(--space-4); margin-block-start: var(--space-24); }
+/* 계획된 일정 (사용자 요청 2026-11-29): a quiet list title like 이후 일정, the date lines a step lighter, and the row under the
+   pointer (or focus) marks its date in the grid with a light lime face (calendar.mjs calendarHints). */
+.calendar-other-dates > .list-tools { min-height: var(--touch-target); }
+.calendar-other-dates > .list-tools h2 { margin: 0; color: var(--muted); font-size: var(--t3); font-weight: 400; }
+.calendar-other-dates :is(.event-link small, .member-record-meta) { color: var(--muted-soft); }
+.calendar .calendar-day[data-hint] .calendar-date[aria-pressed="false"] .calendar-number { background: color-mix(in srgb, var(--calendar-selected) 55%, var(--surface)); }
 .calendar-fold:has(.calendar-selection) + .calendar-other-dates :is(.event-link, .member-record-link):not(:hover, :focus-visible) { color: var(--neutral-muted); }
 .calendar-fold:has(.calendar-selection) + .calendar-other-dates :is(.event-link, .member-record-link):not(:hover, :focus-visible) :is(strong, small, .member-record-meta, .member-record-action) { color: inherit; }
 /* A cancelled event says so on the 회차 화면 with the way back; 일정 취소 itself is in the 회차 메뉴. */

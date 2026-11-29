@@ -62,6 +62,9 @@
   --accent-soft: var(--gray-100);
   --neutral-ink: var(--black);
   --neutral-muted: var(--gray-600);
+  /* One step lighter than --muted for the date line of 계획된 일정 (사용자 요청 2026-11-29): 5.27:1 on --paper, 5.74:1 on
+     white (--gray-500 is 4.36:1 on --paper, under 4.5). */
+  --muted-soft: #666666;
   --neutral-soft: var(--gray-200);
   --calendar-selected: var(--lime);
   /* 성별 이름표 (사용자 결정 2026-11-28, 연두 없이): 남성 회색 면, 여성 흰 면 + 진회색 테두리, 기타 흰 면 + 회색 점선,
