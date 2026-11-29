@@ -1,7 +1,7 @@
 import { shuttlecockMark } from './shuttlecock.mjs';
 import { loadingCenter, shellSkeleton } from './skeleton.mjs';
 import { awaitingVote, eventStage, finished, flowOrder, koreanNow, memberOrder } from './flow.mjs';
-import { calendarBlock, calendarDayPanel, calendarPanel, calendarToggle } from './calendar.mjs';
+import { calendarBlock, calendarButton, calendarDayPanel } from './calendar.mjs';
 import { genderChoices, gradeChoices, memberFacts, memberNameTag, todayBox, todayHead } from './member-label.mjs';
 
 // Markup follows the demo (app.js, screens.js, share.js) so both share styles.css and share.css. See DESIGN.md.
@@ -538,19 +538,31 @@ function calendarEvents(events, now) {
     done: `${event.date}T${event.endTime}` <= now.minute || finished(event, now) }));
 }
 
-// 일정 (회원): every published upcoming event in the member order (FLOW.md 4), each opening its vote, with the month's
-// calendar above them when asked for. month: the calendar's 'YYYY-MM', this month when none was picked.
-export function memberEventsScreen({ events }, monthEvents, user, { month, selected, calendarOpen }) {
+// 계획된 일정 n개 with the 달력 button at its right end (사용자 요청 2026-11-29: no count line, no folding calendar on the
+// page; the month opens in a dialog, calendarScreen).
+function plannedHead(count) {
+  return `<header class="list-tools"><h2 id="calendar-list-title">계획된 일정 ${count}개</h2>${calendarButton(icon)}</header>`;
+}
+
+// The 달력 dialog (app.mjs showCalendar): the month, and the chosen date's events under it, as the 일정 rows of whoever
+// opened it (organiser: the 일정 상세 rows and 일정 추가 from today on; member: the vote rows). events: the month's.
+export function calendarScreen(events, { month, selected = '', organizer = false }) {
   const now = koreanNow();
-  const row = event => memberEventRow(event, Boolean(user));
-  const rows = memberOrder(events, now).filter(event => event.date !== selected).map(row);
-  const dayRows = selected ? monthEvents.filter(event => event.date === selected).map(row) : [];
-  const calendar = calendarOpen ? calendarBlock(calendarEvents(monthEvents, now), { month, selected, today: now.day, icon }) : '';
+  const day = events.filter(event => event.date === selected).sort((a, b) => a.time.localeCompare(b.time));
+  const rows = day.map(event => organizer ? eventRow(event, now) : memberEventRow(event, true));
+  const action = organizer && selected && selected >= now.day ? button(`${icon('plus', 16)} 일정 추가`, 'new-event', { id: selected, css: 'text small' }) : '';
+  return calendarBlock(calendarEvents(events, now), { month, selected, today: now.day, icon })
+    + calendarDayPanel(selected, rows, { listClass: organizer ? 'event-list' : 'member-records', action,
+      done: calendarEvents(day, now).every(event => event.done) });
+}
+
+// 일정 (회원): every published upcoming event in the member order (FLOW.md 4), each opening its vote.
+export function memberEventsScreen({ events }, user) {
+  const now = koreanNow();
+  const rows = memberOrder(events, now).map(event => memberEventRow(event, Boolean(user)));
   const content = `<section class="public-share-card member-list" aria-labelledby="member-events"><div class="public-share-content">
-    <h1 id="member-events" tabindex="-1">일정</h1><div class="list-tools"><span>예정 ${events.length}개</span>${calendarToggle(calendarOpen, icon)}</div>
-    ${calendarPanel(calendar + calendarDayPanel(selected, dayRows, { listClass: 'member-records',
-      done: calendarEvents(monthEvents.filter(event => event.date === selected), now).every(event => event.done) }))}
-    <div class="calendar-other-dates">${rows.length ? `<header class="list-tools"><h2 id="calendar-list-title">계획된 일정</h2></header><ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div>
+    <h1 id="member-events" class="sr-only" tabindex="-1">일정</h1>
+    <div class="calendar-other-dates">${plannedHead(rows.length)}${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : `<p class="public-form-note">${noEvents}</p>`}</div>
     </div></section>`;
   // Before sign-in (사용자 결정 2026-11-29) the 일정 tab shows behind frosted glass, out of reach, with one pill in the
   // middle that opens 로그인. A vote link from the 단체방 (#event/<id>) still opens without sign-in (로그인 없이 보기).
@@ -967,44 +979,38 @@ function eventLink(event, title, detail) {
   return `<li data-date="${esc(event.date)}"><button type="button" class="event-link" data-action="open-event" data-id="${esc(event.id)}"><span><strong>${title}</strong><small>${detail}</small></span>${icon('chevron-right', 18)}</button></li>`;
 }
 
-// 일정 (#event): a count line with the calendar toggle and 새 일정, the month's calendar, every unfinished event
-// in the 운영 홈 order as rows on the page, then the finished ones (마무리 확정 or 취소) folded under 끝난 일정, latest first.
-function eventList(events, month, calendarOpen, selected) {
+// 일정 (#event): 계획된 일정 n개 with the 달력 button, every unfinished event in the 운영 홈 order as rows on the page, then
+// the finished ones (마무리 확정 or 취소) folded under 끝난 일정, latest first.
+function eventList(events) {
   const now = koreanNow();
-  const calendar = calendarOpen ? calendarBlock(calendarEvents(events, now),
-    { month, selected, today: now.day, icon }) : '';
   const flows = flowOrder(events, now);
   const past = events.filter(event => finished(event, now))
     .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
-  const flowRow = event => {
+  return `<h1 tabindex="-1" class="sr-only">일정</h1>
+    <div class="calendar-other-dates">${plannedHead(flows.length)}
+    ${flows.length ? `<ul class="event-list">${flows.map(event => eventRow(event, now)).join('')}</ul>` : '<p class="muted home-empty">진행 중인 일정이 없어요.</p>'}
+    ${past.length ? `<details class="event-past"><summary>끝난 일정 ${past.length}개${icon('chevron-right', 16)}</summary><ul class="event-list">${past.map(event => eventRow(event, now)).join('')}</ul></details>` : ''}</div>`;
+}
+
+// One row of the 일정 list or of a date in the 달력 dialog: unfinished events say where they stand, finished ones that
+// they were wrapped up or cancelled.
+export function eventRow(event, now = koreanNow()) {
+  if (!finished(event, now)) {
     const { title, detail } = flowFacts(event, now);
     return eventLink(event, title, detail);
-  };
-  const pastRow = event => eventLink(event, esc(event.title),
+  }
+  return eventLink(event, esc(event.title),
     esc(`${kindPrefix(event)}${dateLabel(event.date)} ${event.time} · ${event.cancelled ? '취소' : '마무리 완료'}`));
-  const rows = flows.filter(event => event.date !== selected).map(flowRow);
-  const pastRows = past.filter(event => event.date !== selected).map(pastRow);
-  const dayRows = selected ? events.filter(event => event.date === selected).sort((a, b) => a.time.localeCompare(b.time))
-    .map(event => finished(event, now) ? pastRow(event) : flowRow(event)) : [];
-  // 일정 추가 only from today on: a day that has gone takes no new event.
-  const add = selected && selected >= now.day ? button(`${icon('plus', 16)} 일정 추가`, 'new-event', { id: selected, css: 'text small' }) : '';
-  const dayDone = calendarEvents(events.filter(event => event.date === selected), now).every(event => event.done);
-  return `<header class="list-tools"><h1 tabindex="-1" class="sr-only">일정</h1><p>진행 중 ${flows.length}개</p>
-      ${calendarToggle(calendarOpen, icon)}</header>
-    ${calendarPanel(calendar + calendarDayPanel(selected, dayRows, { action: add, done: dayDone }))}
-    <div class="calendar-other-dates">
-    ${rows.length ? `<header class="list-tools"><h2 id="calendar-list-title">계획된 일정</h2></header><ul class="event-list">${rows.join('')}</ul>` : selected ? '' : '<p class="muted home-empty">진행 중인 일정이 없어요.</p>'}
-    ${pastRows.length ? `<details class="event-past"><summary>끝난 일정 ${pastRows.length}개${icon('chevron-right', 16)}</summary><ul class="event-list">${pastRows.join('')}</ul></details>` : ''}</div>`;
 }
 
 // own: the organiser's own answer ({ vote, eligible, saved }); 내 응답 shows when they are on the roster or answered.
 // month: the list's calendar month (calendar.mjs); calendarOpen: whether the list shows it.
 // view: tab (the tab picked), own (the organiser's own answer, below), month and calendarOpen (the list's calendar,
 // calendar.mjs), onlyUnmarked (당일 출석 shows only the members not yet checked), myVoteOpen (내 응답 is unfolded).
-export function eventScreen(events, detail, { tab = null, own = null, month = koreanNow().day.slice(0, 7), selected = '', calendarOpen = true, onlyUnmarked = false, myVoteOpen = false } = {}) {
+export function eventScreen(events, detail, { tab = null, own = null, onlyUnmarked = false, myVoteOpen = false } = {}) {
   const event = detail?.event;
   if (!event) {
-    return `<div class="event-page">${eventList(events, month, calendarOpen, selected)}</div>`;
+    return `<div class="event-page">${eventList(events)}</div>`;
   }
   const { roster, guests, settlement } = detail;
   const counts = countEvent(roster, guests);

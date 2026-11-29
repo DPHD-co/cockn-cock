@@ -1,7 +1,7 @@
 import './form-pickers.js';
 import {
   accountActions, adminHome, adminMenu, adminShell, appSections, attendanceForm, attendanceRow, attendanceCount, brand, button,
-  countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, noticeMenu,
+  calendarScreen, countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, noticeMenu,
   icon, loader, loadingPage, menuIcon, messagePage,
   guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberFilterMenu, memberNoticesScreen, memberRowMenu, memberDetailScreen, memberScreen, emptyMemberFilter, resetBirthdayForm, memberRecordScreen, membersScreen, peopleScreen, personScreen,
   memberVoteScreen, noticeForm, noticeScreen, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
@@ -10,8 +10,7 @@ import {
 import { shuttlecockMark, spinShuttlecocks } from './shuttlecock.mjs';
 import { loadingKind } from './skeleton.mjs';
 import { flowOrder, koreanNow, memberOrder } from './flow.mjs';
-import { animateCalendarFold, calendarHints, calendarTarget, redrawCalendar } from './calendar.mjs';
-calendarHints();
+import { calendarTarget } from './calendar.mjs';
 
 const main = document.querySelector('#main');
 const account = document.querySelector('#account');
@@ -85,7 +84,6 @@ const state = {
   calendarMonth: null,
   calendarDate: '',
   memberCalendar: null,
-  calendarOpen: true,
   // 당일 출석 미확인만 보기 (views.mjs attendancePanel): kept through a redraw of the screen.
   onlyUnmarked: false,
   // 일정 화면의 내 응답 (views.mjs eventScreen): unfolded by the organiser or by 지금 하기 on the 운영 홈; a save redraws it open.
@@ -315,17 +313,7 @@ async function load() {
       ({ event: state.event } = await request(`/api/public/vote/${id(state.selectedEvent)}`));
       await loadOwnVote(state.selectedEvent);
     } else if (state.section === 'event') {
-      const month = state.calendarMonth ?? koreanNow().day.slice(0, 7);
-      const [listing, calendar] = await Promise.all([request('/api/public'), state.calendarOpen ? memberMonth(month).catch(error => {
-        if (error.name === 'AbortError') throw error;
-        return null;
-      }) : null]);
-      state.listing = listing;
-      state.memberCalendar = calendar;
-      if (state.calendarOpen && !calendar) {
-        Object.assign(state, { calendarOpen: false, calendarDate: '' });
-        showMessage('달력을 불러오지 못했어요. 달력으로 보기를 눌러 다시 시도해 주세요.', true);
-      }
+      state.listing = await request('/api/public');
     } else if (state.section === 'notices' && state.selectedNotice) {
       ({ notice: state.notice } = await request(`/api/public/notice/${id(state.selectedNotice)}`));
     } else if (state.section === 'people') {
@@ -427,16 +415,13 @@ async function loadMember() {
 // The screen inside the shell for the section on the address and the person's permission (ROLES.md 권한 표).
 function sectionScreen(voteSaved) {
   const { section, user } = state;
-  const month = state.calendarMonth ?? koreanNow().day.slice(0, 7);
   if (section === 'notices' && state.selectedNotice) return noticeScreen(state.notice);
   if (section === 'record') return memberRecordScreen(state.listing, user);
   if (section === 'people') return user && state.selectedPerson && state.person ? personScreen(state.person, user) : peopleScreen(user ? state.roster : null, user, state.memberFilter);
   if (!operating(user)) {
     if (section === 'event') {
       return state.selectedEvent ? memberVoteScreen(state.event, state.vote, state.eligible, voteSaved, Boolean(user))
-        : memberEventsScreen(state.listing, state.memberCalendar?.events ?? [], user, {
-          month: state.memberCalendar?.month ?? month, selected: state.calendarDate, calendarOpen: state.calendarOpen,
-        });
+        : memberEventsScreen(state.listing, user);
     }
     return section === 'notices' ? memberNoticesScreen(state.listing) : homeScreen(state.listing, club, user, state.homeVote && { ...state.homeVote, voteSaved });
   }
@@ -452,8 +437,8 @@ function sectionScreen(voteSaved) {
   if (section === 'progress') return progressScreen(state.period.year, state.period.half, state.progress, state.progressRules ?? state.admin.rules, state.progressGender);
   if (section === 'rules') return rulesScreen(state.admin.rules);
   return eventScreen(state.admin.events, state.detail, {
-    tab: state.eventTab, own: { vote: state.vote, eligible: state.eligible, saved: voteSaved }, month,
-    selected: state.calendarDate, calendarOpen: state.calendarOpen, onlyUnmarked: state.onlyUnmarked, myVoteOpen: state.myVoteOpen,
+    tab: state.eventTab, own: { vote: state.vote, eligible: state.eligible, saved: voteSaved },
+    onlyUnmarked: state.onlyUnmarked, myVoteOpen: state.myVoteOpen,
   });
 }
 
@@ -863,16 +848,22 @@ async function memberMonth(month) {
   return { month, events };
 }
 
+// The 달력 dialog (사용자 요청 2026-11-29): the month and the chosen date's events; members read the month from
+// /api/public?month, organisers from their own list. A month arrow or a date redraws the dialog body only.
 async function showCalendar(month, selected) {
-  const shown = main.querySelector('.calendar').dataset.month;
-  if (!operating(state.user) && state.memberCalendar?.month !== month) state.memberCalendar = await memberMonth(month);
-  const pastWasOpen = main.querySelector('.calendar-other-dates > details')?.open;
-  if (month !== shown) state.calendarMonth = month;
-  state.calendarDate = selected;
-  render();
-  const past = main.querySelector('.calendar-other-dates > details');
-  if (past && pastWasOpen) past.open = true;
-  if (month !== shown) main.querySelector('.calendar-days').dataset.slide = month > shown ? 'next' : 'back';
+  const organizer = operating(state.user);
+  if (!organizer && state.memberCalendar?.month !== month) state.memberCalendar = await memberMonth(month);
+  const events = organizer ? state.admin.events : state.memberCalendar.events;
+  const html = calendarScreen(events, { month, selected, organizer });
+  const open = dialog.open && dialog.classList.contains('calendar-dialog');
+  const shown = open ? dialog.querySelector('.calendar')?.dataset.month : null;
+  Object.assign(state, { calendarMonth: month, calendarDate: selected });
+  if (!open) {
+    openDialog('달력', html, 'calendar-dialog');
+    return;
+  }
+  dialog.querySelector('.dialog-body').innerHTML = `<p class="inline-error" role="alert" hidden></p>${html}`;
+  if (shown && month !== shown) dialog.querySelector('.calendar-days').dataset.slide = month > shown ? 'next' : 'back';
 }
 
 async function doAction(action, itemId, tab) {
@@ -943,47 +934,23 @@ async function doAction(action, itemId, tab) {
     case 'event-list':
       await goTo('event', { list: true });
       break;
-    // A month arrow preserves focus, and a date (including spillover) opens its own list below the calendar.
+    // 달력 (계획된 일정 n개's button): this month in a dialog. In it a month arrow keeps its focus and a date shows its
+    // events under the month; pressing the chosen date again clears it.
+    case 'calendar-open':
+      state.memberCalendar = null;
+      await showCalendar(koreanNow().day.slice(0, 7), '');
+      break;
     case 'calendar-month': {
-      const shown = main.querySelector('.calendar')?.dataset.month;
+      const shown = dialog.querySelector('.calendar')?.dataset.month;
       const month = shown && calendarTarget(shown, itemId);
       if (!month || month === shown) break;
       await showCalendar(month, '');
-      main.querySelector(`.calendar [data-action="calendar-month"][data-id="${itemId}"]`)?.focus({ preventScroll: true });
-      break;
-    }
-    // 달력으로 보기 / 달력 접기: the list stays, the month grid comes and goes above it; focus stays on the button.
-    case 'calendar-toggle': {
-      const panel = main.querySelector('#calendar-panel');
-      if (panel.hasAttribute('data-folding')) break;
-      const version = navigationVersion;
-      const opening = !state.calendarOpen;
-      main.querySelector('.calendar-toggle').focus({ preventScroll: true });
-      const redraw = () => {
-        if (!panel.isConnected || version !== navigationVersion || state.section !== 'event' || state.selectedEvent) return;
-        state.calendarOpen = opening;
-        state.calendarDate = '';
-        redrawCalendar(main, render);
-        if (opening) void animateCalendarFold(main.querySelector('#calendar-panel'), true);
-      };
-      if (!opening) {
-        const animation = animateCalendarFold(panel, false);
-        if (animation) void animation.then(redraw);
-        else redraw();
-        break;
-      }
-      if (!operating(state.user)) {
-        const month = state.calendarMonth ?? koreanNow().day.slice(0, 7);
-        const listing = await memberMonth(month);
-        if (!panel.isConnected) break;
-        state.memberCalendar = listing;
-      }
-      redraw();
+      dialog.querySelector(`.calendar [data-action="calendar-month"][data-id="${itemId}"]`)?.focus({ preventScroll: true });
       break;
     }
     case 'calendar-day':
       await showCalendar(itemId.slice(0, 7), itemId === state.calendarDate ? '' : itemId);
-      main.querySelector(`.calendar-date[data-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
+      dialog.querySelector(`.calendar-date[data-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
       break;
     case 'event-tab':
       await goTo('event', { tab: itemId });
@@ -1508,8 +1475,7 @@ async function run(work, control) {
   const version = navigationVersion;
   const initialFocus = document.activeElement;
   const saved = control.disabled;
-  // The calendar folds beneath its trigger. Keep the trigger focused while the busy guard handles repeat presses.
-  if (control.dataset.action !== 'calendar-toggle') control.disabled = true;
+  control.disabled = true;
   const form = control.matches('button[type="submit"]') ? control.form : null;
   const inline = form?.querySelector('.inline-error') ?? (dialog.open ? dialog.querySelector('.inline-error') : null);
   const field = form?.querySelector('#login-value');

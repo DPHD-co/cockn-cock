@@ -7,49 +7,9 @@ const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
 const dayLabel = date => `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 ${weekdays[date.getUTCDay()]}요일`;
 
-export function calendarToggle(open, icon) {
-  const label = open ? '달력 접기' : '달력으로 보기';
-  return `<button type="button" class="icon-button calendar-toggle" data-action="calendar-toggle" aria-expanded="${open}" aria-controls="calendar-panel" aria-label="${label}" title="${label}">${icon('calendar', 20)}</button>`;
-}
-
-export function calendarPanel(content) {
-  return `<div class="calendar-fold" id="calendar-panel">${content}</div>`;
-}
-
-export function redrawCalendar(root, redraw) {
-  const focused = document.activeElement;
-  const inside = root.contains(focused);
-  redraw();
-  if (focused !== document.body && (!inside || focused.isConnected)) return;
-  const replacement = [...root.querySelectorAll('a[href], button[data-action], .event-past > summary')].find(control =>
-    control.getClientRects().length && control.tagName === focused.tagName &&
-    (control.href ? control.href === focused.href :
-      control.dataset.action ? control.dataset.action === focused.dataset.action && control.dataset.id === focused.dataset.id :
-        focused.matches('.event-past > summary')));
-  (replacement ?? root.querySelector('.calendar-toggle'))?.focus({ preventScroll: true });
-}
-
-export function animateCalendarFold(panel, opening) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  // data-folding first: an open panel otherwise lays its rows out on the page (styles.css, sticky 월 제목) and has no
-  // height of its own to measure.
-  panel.dataset.folding = '';
-  const height = panel.getBoundingClientRect().height;
-  const style = getComputedStyle(panel);
-  panel.inert = true;
-  const animation = panel.animate(opening ? [{ height: '0px' }, { height: `${height}px` }] :
-    [{ height: `${height}px` }, { height: '0px' }], {
-    duration: parseFloat(style.getPropertyValue('--dur-arrive')),
-    easing: style.getPropertyValue('--ease-settle').trim(),
-    fill: 'both',
-  });
-  return animation.finished.catch(error => {
-    if (error.name !== 'AbortError') throw error;
-  }).finally(() => {
-    animation.cancel();
-    delete panel.dataset.folding;
-    panel.inert = false;
-  });
+// The 달력 button at the right end of 계획된 일정 n개 (사용자 요청 2026-11-29): it opens the month in a dialog.
+export function calendarButton(icon) {
+  return `<button type="button" class="icon-button calendar-open" data-action="calendar-open" aria-haspopup="dialog" aria-label="달력으로 보기" title="달력으로 보기">${icon('calendar', 20)}</button>`;
 }
 
 // month 'YYYY-MM' moved by step months.
@@ -114,23 +74,4 @@ export function calendarDayPanel(date, rows, { listClass = 'event-list', action 
       <p>${count || '이 날짜에 일정이 없어요.'}</p></div>${action}</div>
     ${rows.length ? `<ul class="${listClass}">${rows.join('')}</ul>` : ''}
   </section>`;
-}
-
-// 계획된 일정 under the calendar (사용자 요청 2026-11-29): pointing at a row, or focusing it, lightly marks its date in the
-// month grid (data-hint); leaving it clears the mark. Rows carry data-date. Installed once for the whole page.
-let hinting = false;
-export function calendarHints(root = document) {
-  if (hinting) return;
-  hinting = true;
-  const mark = (row, on) => {
-    const cell = row && root.querySelector(`.calendar-date[data-id="${row.dataset.date}"]`)?.closest('.calendar-day');
-    if (cell) cell.toggleAttribute('data-hint', on);
-  };
-  for (const [enter, leave] of [['pointerover', 'pointerout'], ['focusin', 'focusout']]) {
-    root.addEventListener(enter, event => mark(event.target.closest?.('.calendar-other-dates li[data-date]'), true));
-    root.addEventListener(leave, event => {
-      const row = event.target.closest?.('.calendar-other-dates li[data-date]');
-      if (row && !row.contains(event.relatedTarget)) mark(row, false);
-    });
-  }
 }

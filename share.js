@@ -344,17 +344,12 @@
     if (route.page === 'member-people') return (route.id && personPage(route.id, state, helpers)) || peopleList(state, helpers, helpers.ui ?? {});
     const { eventRow, noticeRow, listCard, noNextCard } = memberRoutes(helpers);
     const events = memberEvents(state, helpers);
-    // 일정: the month's calendar above the list in one card (the live memberEventsScreen).
+    // 일정: 계획된 일정 n개 with the 달력 button over the rows, in one card (the live memberEventsScreen).
     if (route.page === 'member-events') {
-      const selected = helpers.selectedCalendarDate();
-      const rows = events.filter(event => event.date !== selected).map(eventRow);
-      const dayRows = selected ? memberEvents(state, helpers, selected).map(eventRow) : [];
+      const rows = events.map(eventRow);
       return memberPage(`<section class="public-share-card member-list" aria-labelledby="member-events"><div class="public-share-content">
-        <h1 id="member-events" tabindex="-1">일정</h1><div class="list-tools"><span>예정 ${events.length}개</span>${helpers.calendarToggle()}</div>
-        ${window.clubCalendar.calendarPanel(helpers.calendarOpen() ? helpers.calendar(state.events)
-          + window.clubCalendar.calendarDayPanel(selected, dayRows, {listClass:'member-records',
-            done:state.events.filter(event => event.date === selected).every(helpers.eventDone)}) : '')}
-        <div class="calendar-other-dates">${rows.length ? `<header class="list-tools"><h2 id="calendar-list-title">계획된 일정</h2></header><ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div></div></section>`, helpers);
+        <h1 id="member-events" class="sr-only" tabindex="-1">일정</h1>
+        <div class="calendar-other-dates"><header class="list-tools"><h2 id="calendar-list-title">계획된 일정 ${rows.length}개</h2>${window.clubCalendar.calendarButton(helpers.icon)}</header>${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : `<p class="public-form-note">${noEvents}</p>`}</div></div></section>`, helpers);
     }
     if (route.page === 'member-notices') {
       return memberPage(listCard('member-notices', '공지', pinnedFirst(state.notices.filter(item => !item.archived)).map(noticeRow), '게시된 공지가 없어요.', 'h1'), helpers);
@@ -385,5 +380,13 @@
     return next ? { id: next.id, date: next.date, html: voteArticle(state.events.find(event => event.id === next.id), state, helpers, true) } : null;
   }
 
-  window.clubShare = { renderPublic, renderMember, renderShare, linkFor, homeVoteCard };
+  // The 달력 dialog for 회원 보기 (app.js showCalendar): the month and the chosen date's vote rows.
+  function calendarBody(state, helpers) {
+    const selected = helpers.selectedCalendarDate();
+    const rows = selected ? memberEvents(state, helpers, selected).map(memberRoutes(helpers).eventRow) : [];
+    return helpers.calendar(state.events) + window.clubCalendar.calendarDayPanel(selected, rows, {listClass:'member-records',
+      done:state.events.filter(event => event.date === selected).every(helpers.eventDone)});
+  }
+
+  window.clubShare = { renderPublic, renderMember, renderShare, linkFor, homeVoteCard, calendarBody };
 })();

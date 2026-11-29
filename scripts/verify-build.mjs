@@ -130,12 +130,12 @@ assert.match(memberHome, /<h2 id="member-waiting">응답할 투표 \d+개<\/h2>/
 for (const marker of ['public-share-card vote-card" aria-labelledby="member-next-title"', 'data-form="public-vote" data-id="e-nov26-flash"', 'member-records', 'data-route="public-vote/e-nov28"']) {
   assert(memberHome.includes(marker), `the demo member home uses ${marker}`);
 }
-// 일정 달력 (DESIGN.md 5): both 일정 lists show the month grid above the rows; the grid itself is
-// checked in worker/calendar.test.mjs.
+// 일정 (DESIGN.md 5, 사용자 요청 2026-11-29): both 일정 lists are 계획된 일정 n개 with the 달력 button over the rows; the
+// month opens in a dialog (its grid is checked in worker/calendar.test.mjs).
 for (const hash of ['#events', '#member-events']) {
   const page = openDemo(() => hash).html;
-  assert.match(page, /data-action="calendar-toggle" aria-expanded="true" aria-controls="calendar-panel" aria-label="달력 접기"[^>]*><svg/, `${hash} offers to fold the calendar with an icon`);
-  assert.match(page, /id="calendar-panel"><div class="calendar" data-month=/, `${hash} opens with the calendar`);
+  assert.match(page, /<h2 id="calendar-list-title">계획된 일정 \d+개<\/h2><button type="button" class="icon-button calendar-open" data-action="calendar-open" aria-haspopup="dialog"/, `${hash} offers the 달력 dialog`);
+  assert(!page.includes('class="calendar"'), `${hash} keeps the month grid off the page`);
 }
 assert(home.includes(`href="${basePath}share.css"`));
 assert.match(openDemo(() => '#public-vote/').html, /공유 내용을 찾을 수 없어요/);
