@@ -702,6 +702,12 @@ html.menu-locked body {
 @media (hover: hover) {
   .mobile-navigation :is(.icon-button:not(.menu-toggle):hover, .btn-text:not(:disabled):hover) { background: var(--menu-hover); }
 }
+/* The open menu's button keeps the dark drawer's colours: no light face from the page's .icon-button:hover (a white
+   square showed, 사용자 지적 2026-11-29); with a mouse, the drawer's own hover face. */
+.mobile-navigation .menu-toggle:hover { background: transparent; }
+@media (hover: hover) { .mobile-navigation .menu-toggle:hover { background: var(--menu-hover); } }
+/* Taps on the header and the menu button never select text: tapping the button fast selected the mark and the name. */
+:is(.topbar, .mobile-nav-header, .menu-toggle, .topbar-menu) { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 /* Opening: the drawer slides in from the right while the two lines turn upright. Closing (the button, Esc, the dim area) runs
    the same in reverse; picking another section closes at once so it appears right away. */
 @media (prefers-reduced-motion: no-preference) {
