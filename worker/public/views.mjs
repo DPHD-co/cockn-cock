@@ -1173,24 +1173,13 @@ export function reportText(detail, clubName) {
   ].filter(Boolean).join('\n');
 }
 
-// 운영진 추가 (ROLES.md 2단계): someone on the 회원 명단 (candidates: active, without the 운영 권한) keeps their account
-// and number; only someone not on it is added by name with a temporary number.
-export function organizerForm(candidates = []) {
-  const issue = form('organizer', `<div class="form-grid">${field(candidates.length ? '명단에 없는 사람의 성함' : '성함', 'name', '', {
-    wide: true, attrs: 'maxlength="60" autocomplete="off" required', help: '새 계정을 만들어요. 이 성함과 임시 번호로 처음 로그인해요.',
-  })}</div>`, '임시 번호 발급');
-  if (!candidates.length) return issue;
-  return form('organizer-grant', `<div class="form-grid">${select('회원 명단에서', 'member',
-    [['', '회원을 고르세요'], ...candidates.map(member => [member.id, member.name])], '', 'required')}</div>`
-    + note('지금 쓰는 계정과 번호 그대로 운영 메뉴가 열려요. 생년월일로 로그인하는 회원은 자기 번호를 정한 뒤에 열려요.'), '운영 권한 켜기')
-    + issue;
-}
-
 // The 회원 명단 as one list (사용자 결정 2026-11-29): 운영진 is something a member is, not a list of its own. Me first with
 // a lime 나, then the 운영진, then everyone else in the order they came; the select narrows it (전체 · 운영진 · 활동 중 ·
-// 활동 중지, app.mjs applyFilter) beside the name search. The 운영진's 번호 재발급 and 운영 권한 live in 회원 수정
+// 활동 중지 chips under the name search, app.mjs applyFilter). The 운영진's 번호 재발급 and 운영 권한 live in 회원 수정
 // (organizerAccess).
-export const memberGroups = [['all', '전체'], ['organizer', '운영진'], ['active', '활동 중'], ['inactive', '활동 중지']];
+// Filter chips, not a dropdown (사용자 지적 2026-11-29): three short choices read at a glance and take one tap; 활동 중지
+// shows only when someone is.
+const memberGroups = [['all', '전체'], ['organizer', '운영진'], ['inactive', '활동 중지']];
 export function membersScreen(members, organizers = [], me = null, group = 'all') {
   const active = members.filter(member => member.active).length;
   const organizerIds = new Set(organizers.map(organizer => organizer.id));
@@ -1206,18 +1195,19 @@ export function membersScreen(members, organizers = [], me = null, group = 'all'
     return `<li data-search="${esc(member.name)}" data-group="${groups}"${shown ? '' : ' hidden'}><button type="button" class="event-link" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 수정"><span>${member.id === me ? `<span class="me-row">${memberNameTag(member, esc)}<span class="me-mark">나</span></span>` : memberNameTag(member, esc)}
     ${facts.length ? `<small>${esc(facts.join(' · '))}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
   });
-  // The counts sit in the choices themselves, so the head keeps only its two buttons.
-  const counts = { all: members.length, organizer: members.filter(member => organizerIds.has(member.id)).length, active, inactive: members.length - active };
-  const filter = `<select data-member-group aria-label="회원 걸러 보기">${memberGroups.map(([value, label]) => option(value, `${label} ${counts[value]}명`, group)).join('')}</select>`;
+  // The counts sit in the chips themselves, so the head keeps only 회원 추가.
+  const counts = { all: members.length, organizer: members.filter(member => organizerIds.has(member.id)).length, inactive: members.length - active };
+  const filter = `<div class="filter-chips" role="group" aria-label="회원 걸러 보기">${memberGroups.filter(([value]) => value !== 'inactive' || counts.inactive || group === 'inactive')
+    .map(([value, label]) => `<button type="button" class="filter-chip" data-member-group="${value}" aria-pressed="${value === group}">${label} <span>${counts[value]}</span></button>`).join('')}</div>`;
   return `<div class="plain-page">${pageHead('회원 관리', '',
-    `<div class="page-actions">${button(`${icon('plus', 17)} 회원 추가`, 'new-member', { css: 'secondary small' })}${button(`${icon('plus', 17)} 운영진 추가`, 'new-organizer', { css: 'secondary small' })}</div>`)}
-    <div class="list-search"><div class="filters">${search('members')}${filter}</div></div>
+    button(`${icon('plus', 17)} 회원 추가`, 'new-member', { css: 'secondary small' }))}
+    <div class="list-search">${search('members')}${filter}</div>
     ${rows.length ? `<ul class="event-list">${rows.join('')}</ul><p class="empty-state" role="status" data-filter-empty${rows.some(row => !row.includes(' hidden><button')) ? ' hidden' : ''}>조건에 맞는 회원이 없어요.</p>` : '<p class="muted home-empty">등록된 회원이 없습니다.</p>'}</div>`;
 }
 
-// 운영 권한 in 회원 수정 (사용자 결정 2026-11-29, was its own 운영진 list): the state in words and the two actions for an
+// 운영 권한 on a member's page (사용자 결정 2026-11-29, was its own 운영진 list): the state in words and the two actions for an
 // organiser other than me; a way to turn it on for an active member without it.
-export function organizerAccess(member, organizer, me) {
+function organizerAccess(member, organizer, me) {
   if (member.id === me) return '';
   if (!organizer && !member.active) return '';
   const body = organizer
@@ -1228,7 +1218,8 @@ export function organizerAccess(member, organizer, me) {
   return `<section class="member-access" aria-labelledby="member-organizer-title"><h3 id="member-organizer-title">운영 권한</h3>${body}</section>`;
 }
 
-export function memberForm(member = null) {
+// 회원 정보 (사용자 결정 2026-11-29): 상태 and 역할 are dropdowns like the others, and the button just says 저장.
+function memberForm(member = null) {
   const birthday = member ? '' : field('생년월일 6자리', 'birthday', '', {
       type: 'password', wide: true, attrs: 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required',
       help: '회원이 첫 로그인에 입력합니다. 가입 처리 후에는 이 화면에서 조회할 수 없어요.',
@@ -1238,26 +1229,27 @@ export function memberForm(member = null) {
     ${select('성별', 'gender', genderChoices(), member?.gender)}
     ${select('급수', 'grade', gradeChoices(), member?.grade ?? '')}
     ${member ? field('출생연도', 'birthYear', member.birthYear ?? '', { attrs: 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"' }) : ''}
-    ${textarea('메모 (운영진만 볼 수 있어요)', 'memo', member?.memo, 'rows="3" maxlength="500"')}</div>`
-    + (member ? check('활동 회원', 'active', member.active) : ''), member ? '회원 저장' : '회원 등록', member?.id);
+    ${member ? select('상태', 'active', [['true', '활동 중'], ['false', '활동 중지']], String(member.active)) : select('역할', 'role', [['member', '회원'], ['organizer', '운영진']], 'member')}
+    ${textarea('메모 (운영진만 볼 수 있어요)', 'memo', member?.memo, 'rows="3" maxlength="500"')}</div>`, '저장', member?.id);
 }
 
-// 비밀번호 재설정 under 회원 수정, apart from 회원 저장, read by 운영진: the user's layout (one line, three steps, a ※ note)
-// matched to what happens (2026-11-27). worker/api.mjs resetMember: a new six-digit temporary number shown once in the
-// 접속 안내 (접속 안내 복사), the old number replaced and every sign-in ended, votes and attendance kept, no undo. The member
-// signs in with it; a member sets a PIN under 내 기록 (PIN 만들기), one with the 운영 권한 must, from 홈 (내 번호 정하기),
-// before the 운영 메뉴 opens (views.mjs pinCard, operating). It still asks once more (app.mjs reset-member). The demo's 회원 수정 (screens.js memberDialog) has the same section.
-export function memberAccess(member) {
+// 비밀번호 재설정 on a member's page, apart from 저장 (사용자 결정 2026-11-29: one short line, not the old steps). What it does
+// (worker/api.mjs resetMember: a new temporary number shown once, the old one and every sign-in ended, records kept) is
+// said again in the confirm before anything happens (app.mjs reset-member).
+function memberAccess(member) {
   return `<section class="member-access" aria-labelledby="member-access-title"><h3 id="member-access-title">비밀번호 재설정</h3>
-    <p class="member-access-lead">비밀번호를 잊었거나 로그인이 안 될 때 임시 번호 6자리를 새로 발급합니다. 되돌릴 수 없습니다.</p>
-    <ol class="member-access-steps">
-      <li>기존 비밀번호는 즉시 삭제되고, 모든 기기에서 로그아웃됩니다.</li>
-      <li>발급 후 뜨는 접속 안내(임시 번호 6자리 포함)를 '접속 안내 복사'로 복사해 회원에게 보내 주세요. (창을 닫으면 다시 볼 수 없습니다.)</li>
-      <li>회원은 이름과 임시 번호로 로그인한 뒤, 내 기록의 'PIN 만들기'에서 새 번호로 바꿀 수 있습니다. 운영 권한이 있는 회원은 홈의 '내 번호 정하기'로 새 번호를 정해야 운영 메뉴가 열립니다.</li>
-    </ol>
-    <p class="form-note">※ 기존 투표 및 출석 기록은 그대로 유지됩니다.</p>
+    <p>임시 번호 6자리를 새로 발급해요.</p>
     ${button('비밀번호 재설정', 'reset-member', { id: member.id, css: 'secondary', disabled: !member.active, label: `${member.name} 비밀번호 재설정` })}
-    ${member.active ? '' : note('활동 중지한 회원은 재설정할 수 없어요. 활동 회원으로 저장한 뒤에 할 수 있어요.')}</section>`;
+    ${member.active ? '' : note('활동 중지 회원은 재설정할 수 없어요.')}</section>`;
+}
+
+// A member's own page (#members/:id) or 회원 추가 (#members/new): back to 회원 관리, the form, then 비밀번호 재설정 and
+// 운영 권한 (사용자 결정 2026-11-29: a page, not a dialog).
+export function memberScreen(member, organizer, me) {
+  const title = member ? member.name : '회원 추가';
+  return `<div class="plain-page member-page-detail"><a class="member-back" href="#members">회원 관리</a>
+    <h1 tabindex="-1" class="member-page-title">${esc(title)}</h1>
+    ${memberForm(member)}${member ? memberAccess(member) + organizerAccess(member, organizer, me) : ''}</div>`;
 }
 
 export function noticeForm(notice = null) {

@@ -98,13 +98,16 @@
     const height = viewport.clientHeight;
     const below = height - field.bottom - 8;
     const above = field.top - 8;
-    popup.style.width = field.width + 'px';
+    // As wide as the field, but never narrower than 240px (a narrow trigger made a column one letter wide, 2026-11-29)
+    // and kept inside the screen: a popup wider than its trigger is pulled left from the right edge.
+    const width = Math.min(Math.max(field.width, 240), viewport.clientWidth - 16);
+    popup.style.width = width + 'px';
     popup.style.maxHeight = '';
     const naturalHeight = popup.offsetHeight;
     const flip = below < naturalHeight && above > below;
     wrapper.dataset.side = flip ? 'above' : 'below';
     popup.style.maxHeight = Math.max(0, Math.min(naturalHeight, flip ? above : below)) + 'px';
-    popup.style.left = field.left + 'px';
+    popup.style.left = Math.max(8, Math.min(field.left, viewport.clientWidth - width - 8)) + 'px';
     popup.style.top = (flip ? field.top - popup.offsetHeight : field.bottom) + 'px';
   }
 
