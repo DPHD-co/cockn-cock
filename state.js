@@ -31,6 +31,8 @@
       // 급수와 출생연도 (사용자 결정 2026-11-29): made-up values; every seventh member has neither, as an unfilled record.
       grade: index % 7 === 6 ? '' : ['A', 'B', 'C', 'D', 'B', 'C'][index % 6],
       birthYear: index % 7 === 6 ? null : 1958 + (index * 7) % 30,
+      // 소속 (0018): made-up clubs, empty on the same unfilled records.
+      affiliation: index % 7 === 6 ? '' : ['예시 클럽 가', '예시 클럽 나', '예시 클럽 다'][index % 3],
       notes: ''
     }));
     const roster = members.filter(member => member.status === 'active').map(member => member.id);
