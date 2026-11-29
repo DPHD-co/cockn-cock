@@ -833,6 +833,8 @@
     if (type === 'event') {
       if (value('deadline') && value('deadline') > value('date')) return fieldError(form,'deadline','투표 마감은 일정 날짜 이전으로 정해 주세요.');
       let event = state.events.find(item => item.id === id);
+      // 새 일정은 지금 이후로만 (the live addEvent); 일정 수정 keeps a past record editable.
+      if (!event && `${value('date')}T${value('time')}` <= model.demoNow) return fieldError(form, 'time', '일정은 지금 이후 시각으로만 만들 수 있어요.');
       const changedDeadline = event?.deadline !== value('deadline') || event?.deadlineTime !== value('deadlineTime');
       if (formData.has('pollOpen') && (!event?.pollOpen || changedDeadline)
         && deadlinePassed({deadline:value('deadline'), deadlineTime:value('deadlineTime')})) {

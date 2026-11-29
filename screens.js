@@ -356,8 +356,10 @@
     }
 
     function eventDialog(dialog, state) {
+      // 새 일정은 지금 이후로만 (the live eventDefaults): once today's usual start has passed, the default is tomorrow.
+      const firstDay = `${today}T${state.repeat.time}` > window.clubModel.demoNow ? today : helpers.addDays(today, 1);
       const event = state.events.find(event => event.id === dialog.id) || {
-        ...state.repeat, title:'', ...(dialog.onDate && {date:dialog.onDate, deadline:helpers.addDays(dialog.onDate, -1), pollOpen:false})
+        ...state.repeat, title:'', date:firstDay, ...(dialog.onDate && {date:dialog.onDate, deadline:helpers.addDays(dialog.onDate, -1), pollOpen:false})
       };
       // Three groups, as the live eventForm (DESIGN.md 6 UX 점검표 16): what and where, when, what members see.
       const group = (legend, body) => `<fieldset class="form-group"><legend>${legend}</legend><div class="form-grid">${body}</div></fieldset>`;

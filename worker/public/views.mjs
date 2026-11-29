@@ -66,7 +66,9 @@ export function eventDefaults(previous = null, defaultPlace = '', { keepFuture =
   }
   const base = today();
   const day = new Date(`${base}T00:00:00Z`).getUTCDay();
-  const date = onDate ?? addDays(base, (7 - day) % 7);
+  const sunday = addDays(base, (7 - day) % 7);
+  // 새 일정은 지금 이후로만 (사용자 결정 2026-11-29): on a Sunday past its 10:00 the default is next Sunday.
+  const date = onDate ?? (`${sunday}T10:00` > koreanNow().minute ? sunday : addDays(sunday, 7));
   return {
     title: '', date, time: '10:00', endTime: '13:00',
     earlyTime: '09:30', lateTime: '09:50', place: defaultPlace,
