@@ -100,13 +100,13 @@ async function readForm(request, url) {
 async function login(request, env, url, config, form) {
   const id = (form.get('id') ?? '').trim().slice(0, 64);
   const password = (form.get('password') ?? '').slice(0, 256);
-  // One source may try 10 times and everyone together 20 times in 15 minutes, as with the club administrator PIN.
+  // One source may try 10 times in 15 minutes, and only that source waits (사용자 결정 2026-11-29). There is no budget
+  // shared by everyone: it let anyone lock the 총괄 out for 15 minutes with 20 wrong passwords from anywhere. Guessing
+  // spread over many places is left to the password itself: 12 characters or more (scripts/console-password.mjs), and
+  // PBKDF2 on each try.
   const source = request.headers.get('CF-Connecting-IP') || 'local';
-  const limits = [];
-  for (const [kind, limit, value] of [['source', 10, source], ['all', 20, '']]) {
-    const key = await sha256(`console-login-${kind}\0${config.secret}\0${value}`);
-    limits.push({ key, expiresAt: await reserveAttempt(env, key, limit) });
-  }
+  const key = await sha256(`console-login-source\0${config.secret}\0${source}`);
+  const limits = [{ key, expiresAt: await reserveAttempt(env, key, 10) }];
   const matches = equalDigest(await derive(password, config.salt, config.rounds), config.hash) && id === config.id;
   if (!matches) return { status: 401, id, error: invalidLogin };
 
