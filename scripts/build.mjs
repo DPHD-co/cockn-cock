@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { renderCatalog } from '../platform/catalog.mjs';
-import { CLUBS, PLATFORM_NAME } from '../platform/clubs.mjs';
+import { CLUBS, PLATFORM_NAME, SHARE_IMAGE_VERSION } from '../platform/clubs.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
@@ -63,7 +63,7 @@ function shareHtml(entry) {
   const { kind, item, category, description, body, cta } = entry;
   const title = `${category} · ${item.title} | ${demoClub.name} · ${PLATFORM_NAME}`;
   const canonical = shareUrl(kind, item.id);
-  const image = new URL(`assets/kakao-${kind}.png`, site);
+  const image = new URL(`assets/kakao-${kind}.png?v=${SHARE_IMAGE_VERSION}`, site);
   const demoRoute = `${clubUrl.pathname}#public-${kind}/${encodeURIComponent(item.id)}`;
   return `<!doctype html>
 <html lang="ko">

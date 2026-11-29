@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createWorker } from './index.mjs';
+import { SHARE_IMAGE_VERSION } from '../platform/clubs.mjs';
 import { membersNamed, readSession } from './auth.mjs';
 
 const migrationFolder = new URL('./migrations/', import.meta.url);
@@ -150,7 +151,7 @@ test('catalog, canonical club links and legacy shares do not expose unscoped API
   assert.doesNotMatch(draftHtml, /가상 비공개 공지|아직 비공개인 문장/);
   assert.match(publicHtml, /property="og:url" content="https:\/\/clubs.test\/clubs\/first-club\/notice\//);
   // A club other than 썬콕19 still reaches the chat with an image: the shared 콕콕콕! card (worker/index.mjs shareTags).
-  assert(publicHtml.includes('<meta property="og:image" content="https://clubs.test/assets/kakao-notice-common.png">'));
+  assert(publicHtml.includes(`<meta property="og:image" content="https://clubs.test/assets/kakao-notice-common.png?v=${SHARE_IMAGE_VERSION}">`));
   assert.match(publicHtml, /property="og:image:alt" content="가상 첫 모임 공지"/);
   const otherPage = await receive('/clubs/second-club/notice/' + notice.id);
   assert.equal(otherPage.status, 200);
