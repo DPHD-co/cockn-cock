@@ -198,6 +198,9 @@ test('birthday sign-in opens the vote and PIN or reset rotates the member creden
   });
   assert.deepEqual((await visitor.request('/api/votes/' + event.id)).vote, {slot:'early', lunch:true});
 
+  // An organiser cannot reset their own number (it would lock them out); 번호 바꾸기 is the way.
+  const me = (await admin.request('/api/session')).user;
+  await admin.request('/api/admin/members/' + me.id + '/reset', {method:'POST', body:{}, expect:409});
   const reset = await admin.request('/api/admin/members/' + member.member.id + '/reset', {method:'POST', body:{}});
   await visitor.request('/api/votes/' + event.id, {expect:401});
   assert.deepEqual(Object.keys(reset), ['name', 'temporaryPin']);

@@ -6,7 +6,7 @@
   function makeView(helpers) {
     const { escape: e, icon, dateLabel, today, counts, attendanceCounts, stats, deadlinePassed, settlement, qualification,
       flowEvents, flowFacts, finishedEvents, pinMark, kindPrefix, kindLabels, defaultTab, calendar, calendarOpen, calendarToggle, selectedCalendarDate, eventDone } = helpers;
-    const { genderChoices, gradeChoices, memberFacts, memberNameTag } = window.clubMemberLabel;
+    const { genderChoices, genderField, gradeChoices, memberFacts, memberNameTag } = window.clubMemberLabel;
 
     function action(text, name, id, options = {}) {
       const { tone = 'secondary', symbol, extra = '' } = options;
@@ -258,32 +258,43 @@
       return `<option value="${e(value)}"${String(value) === String(selected) ? ' selected' : ''}>${e(label)}</option>`;
     }
 
+    // The live membersScreen: one list (Staff first), small filter chips under a search with + beside it; a long press or
+    // right click on a row opens its menu (actionsDialog kind 'member').
+    const ageBand = (member, year) => member.birthYear ? String(Math.min(60, Math.floor((year - member.birthYear) / 10) * 10)) : '';
+    const ageWord = band => band === '60' ? '60대 이상' : `${band}대`;
+    const filterKinds = { gender: '성별', grade: '급수', age: '나이대' };
+    function memberFilterChoices(state, kind) {
+      const year = Number(today.slice(0, 4));
+      if (kind === 'gender') return genderChoices().filter(([value]) => state.members.some(member => member.gender === value));
+      if (kind === 'grade') return gradeChoices().filter(([value]) => value && state.members.some(member => member.grade === value));
+      return [...new Set(state.members.map(member => ageBand(member, year)).filter(Boolean))].sort().map(band => [band, ageWord(band)]);
+    }
     function members(state, ui) {
       const query = ui.memberQuery.trim().toLocaleLowerCase('ko-KR');
-      // One list as the live membersScreen: the 운영진 first, then everyone else in order; 운영진 is a filter, not a list.
-      const inGroup = member => ui.memberStatus === 'all' || (ui.memberStatus === 'organizer' ? member.role === '운영진' : member.status === ui.memberStatus);
-      const inactiveCount = state.members.filter(member => member.status !== 'active').length;
-      const filtered = state.members.map((member, index) => ({ member, index }))
-        .sort((a, b) => (a.member.role === '운영진' ? 0 : 1) - (b.member.role === '운영진' ? 0 : 1) || a.index - b.index)
-        .map(({ member }) => member)
-        .filter(member => inGroup(member) && member.name.toLocaleLowerCase('ko-KR').includes(query));
-      // The name search, then filter chips with their counts (the live membersScreen); 활동 중지 only when someone is.
-      const chips = [['all', '전체', state.members.length], ['organizer', '운영진', state.members.filter(member => member.role === '운영진').length], ['inactive', '활동 중지', inactiveCount]]
-        .filter(([value, , count]) => value !== 'inactive' || count || ui.memberStatus === 'inactive')
-        .map(([value, label, count]) => `<button type="button" class="filter-chip" data-action="member-group" data-id="${value}" aria-pressed="${ui.memberStatus === value}">${label} <span>${count}</span></button>`).join('');
-      const controls = `<label class="search-field">${icon('search')}<input type="search" data-filter="member-query" aria-label="이름 검색" placeholder="이름 검색" value="${e(ui.memberQuery)}"></label>
-        <div class="filter-chips" role="group" aria-label="회원 걸러 보기">${chips}</div>`;
-      // The live 회원 명단 (views.mjs membersScreen): one row a member, the whole row opens 회원 수정; under the name 급수
-      // and age, then what is not the usual (활동 중지, 운영진). 가입일 stays in 회원 수정.
+      const f = ui.memberFilter;
       const year = Number(today.slice(0, 4));
+      const staff = member => member.role === '운영진';
+      const filtered = state.members.map((member, index) => ({ member, index }))
+        .sort((a, b) => (staff(a.member) ? 0 : 1) - (staff(b.member) ? 0 : 1) || a.index - b.index)
+        .map(({ member }) => member)
+        .filter(member => (!f.staff || staff(member)) && (!f.inactive || member.status !== 'active') && (!f.gender || member.gender === f.gender)
+          && (!f.grade || member.grade === f.grade) && (!f.age || ageBand(member, year) === f.age) && member.name.toLocaleLowerCase('ko-KR').includes(query));
+      const toggle = (key, label) => `<button type="button" class="filter-chip" data-action="toggle-member-filter" data-id="${key}" aria-pressed="${f[key]}">${label}</button>`;
+      const choose = kind => {
+        if (!f[kind] && !memberFilterChoices(state, kind).length) return '';
+        const picked = f[kind] ? (memberFilterChoices(state, kind).find(([value]) => value === f[kind])?.[1] ?? f[kind]) : filterKinds[kind];
+        return `<button type="button" class="filter-chip filter-chip-menu" data-action="open-actions" data-id="${kind}" data-kind="member-filter" aria-pressed="${Boolean(f[kind])}" aria-haspopup="dialog">${e(picked)}</button>`;
+      };
+      const inactive = state.members.some(member => member.status !== 'active');
+      const controls = `<div class="search-add"><label class="search-field">${icon('search')}<input type="search" data-filter="member-query" aria-label="이름 검색" placeholder="이름 검색 · ${state.members.length}명" value="${e(ui.memberQuery)}"></label>
+        <button class="btn btn-secondary btn-icon" type="button" data-action="open-member" aria-label="회원 추가" title="회원 추가">${icon('plus', 20)}</button></div>
+        <div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('gender')}${choose('grade')}${choose('age')}${inactive || f.inactive ? toggle('inactive', '활동 중지') : ''}</div>`;
       const rows = filtered.map(member => {
-        // 운영진 as a grey pill on the name's line, as the live membersScreen.
         const marks = [...memberFacts(member, year), member.status === 'active' ? '' : '활동 중지'].filter(Boolean).join(' · ');
-        return `<li><button class="event-link" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 수정"><span><span class="name-row">${memberNameTag(member, e)}${member.role === '운영진' ? '<span class="role-pill">운영진</span>' : ''}</span>${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
+        return `<li><button class="event-link member-row" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 정보"><span><span class="name-row">${memberNameTag(member, e)}${staff(member) ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
       });
-      return heading('회원 관리', '', addButton('회원 추가', 'open-member'))
-        + `<div class="list-search">${controls}</div>`
-        + `<div class="member-rows">${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : '<p class="muted home-empty">조건에 맞는 멤버가 없어요.</p>'}</div>`;
+      return `<h1 class="sr-only">회원 관리</h1><div class="list-search">${controls}</div>`
+        + `<div class="member-rows">${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : '<p class="muted home-empty">조건에 맞는 회원이 없어요.</p>'}</div>`;
     }
 
     function statistics(state, ui) {
@@ -378,19 +389,8 @@
           + check('pollOpen', '참석 투표 열기', event.cancelled ? false : event.pollOpen ?? true)));
     }
 
-    // 비밀번호 재설정 (the live memberAccess, worker/public/views.mjs): the same section and words under 회원 수정. Here it is
-    // a .dialog-body of its own below the form's 취소 · 저장 footer, so its line runs the dialog's width like the footer's.
-    // 비밀번호 재설정, as the live memberAccess: one short line; the confirm says what it does.
-    function memberAccess(member) {
-      const active = member.status === 'active';
-      return `<section class="member-access" aria-labelledby="member-access-title"><h3 id="member-access-title">비밀번호 재설정</h3>
-        <p>임시 번호 6자리를 새로 발급해요.</p>
-        <button class="btn btn-secondary" type="button" data-action="reset-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 비밀번호 재설정"${active ? '' : ' disabled'}>비밀번호 재설정</button>
-        ${active ? '' : '<p class="form-note">활동 중지 회원은 재설정할 수 없어요.</p>'}</section>`;
-    }
-
     // A member's own page (#members/:id) or 회원 추가 (#members/new), as the live memberScreen: back to 회원 관리, the form
-    // with 역할 and 상태 as dropdowns and one 저장, then 비밀번호 재설정.
+    // with 역할 and 상태 as dropdowns, 저장 and 비밀번호 재설정 in one row.
     function memberPage(id, state) {
       const found = state.members.find(member => member.id === id);
       const member = found || {role: '회원', status: 'active'};
@@ -401,13 +401,13 @@
         + field('역할', `<select name="role">${['회원', '운영진'].map(role => option(role, role, member.role)).join('')}</select>`)
         + field('상태', `<select name="status">${option('active', '활동 중', member.status)}${option('inactive', '활동 중지', member.status)}</select>`)
         + field('가입일', input('joined', member.joined || today, 'type="date" required'), true)
-        + field('성별', `<select name="gender">${genderChoices()
+        + field('성별', `<select name="gender">${genderField(member.gender ?? '')
           .map(([value, label]) => option(value, label, member.gender ?? '')).join('')}</select>`)
         + field('급수', `<select name="grade">${gradeChoices().map(([value, label]) => option(value, label, member.grade ?? '')).join('')}</select>`)
         + field('출생연도', input('birthYear', member.birthYear ?? '', 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"'))
         + field('메모 (운영진만 볼 수 있어요)', `<textarea name="notes" rows="3" maxlength="500">${e(member.notes || '')}</textarea>`, true)
-        + `</div><div class="form-actions"><button class="btn btn-primary" type="submit">저장</button></div></form>`
-        + (found ? memberAccess(found) : '');
+        // 비밀번호 재설정 beside 저장, as the live passwordAction.
+        + `</div><div class="form-actions"><button class="btn btn-primary" type="submit">저장</button>${found ? `<button class="btn btn-secondary" type="button" data-action="reset-member" data-id="${e(found.id)}" aria-label="${e(found.name)} 비밀번호 재설정"${found.status === 'active' ? '' : ' disabled'}>비밀번호 재설정</button>` : ''}</div></form>`;
     }
 
     function noticeDialog(dialog, state) {
@@ -519,6 +519,22 @@
     // the same rules as where they were before.
     function actionsDialog(dialog, state) {
       const buttons = [];
+      if (dialog.kind === 'member-filter') {
+        const current = dialog.ui?.memberFilter?.[dialog.id] ?? '';
+        const choices = [['', '전체'], ...memberFilterChoices(state, dialog.id)];
+        return confirm(filterKinds[dialog.id], `<div class="menu-actions action-menu">${choices.map(([value, label]) =>
+          `<button type="button" class="btn btn-secondary" data-action="set-member-filter" data-id="${dialog.id}:${e(value)}" aria-pressed="${value === current}">${e(label)}</button>`).join('')}</div>`, '');
+      }
+      if (dialog.kind === 'member') {
+        const member = state.members.find(item => item.id === dialog.id);
+        if (!member) return '';
+        const active = member.status === 'active';
+        buttons.push(action('회원 정보', 'open-member', member.id),
+          action(member.role === '운영진' ? '운영 권한 끄기' : '운영 권한 켜기', 'toggle-member-role', member.id));
+        if (active) buttons.push(action('비밀번호 재설정', 'reset-member', member.id));
+        buttons.push(action(active ? '활동 중지' : '활동으로 되돌리기', 'toggle-member-active', member.id, {tone: 'text'}));
+        return confirm(e(member.name), `<div class="menu-actions action-menu">${buttons.join('')}</div>`, '');
+      }
       if (dialog.kind === 'notice') {
         const notice = state.notices.find(item => item.id === dialog.id);
         if (!notice) return '';
