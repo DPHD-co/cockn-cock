@@ -284,12 +284,16 @@ button[data-pending]:not([hidden])::after { content: ''; position: absolute; ins
    "로그인해야 볼 수 있어요", so the pill can grow into it. Fields are outlined on the gray; the one filled control is
    the white 다음/로그인 button. */
 .club-login-dialog { --focus: var(--white); border: 0; border-radius: var(--control-radius); background: var(--gray-600); color: var(--white); }
+/* The sheet hangs from the upper part of the screen, not its middle (점검 2026-11-29): opening ? only grows it downward
+   instead of jumping the whole sheet up, and on a phone the name field and 다음 stay clear of the keyboard. */
+.club-login-dialog { inset: 12dvh 0 auto; max-height: calc(88dvh - var(--space-16)); margin: 0 auto; }
 .club-login-dialog .dialog-head { border-bottom-color: var(--gray-500); }
 .club-login-dialog :is(.dialog-close, .login-back, .login-help-toggle),
 .club-login-dialog .login-help-toggle[aria-expanded="true"] { color: var(--white); }
 .club-login-dialog :is(.dialog-close, .login-back, .login-help-toggle):hover { background: var(--gray-700); }
 .club-login-dialog :is(.login-field > label, .login-label-row label, .login-pending, .login-pending .shuttle-inline) { color: var(--gray-200); }
-.club-login-dialog .login-guide { background: var(--gray-700); color: var(--white); }
+/* ? opens two plain lines under the form, no box inside the sheet. */
+.club-login-dialog .login-guide { padding: 0; background: none; color: var(--gray-200); }
 .club-login-dialog input[name], .club-login-dialog .login-code-cells > span { border-color: var(--gray-400); background: transparent; color: var(--white); caret-color: var(--white); }
 .club-login-dialog .login-code:focus-within .login-code-cells > [data-position] { border-color: var(--white); background: var(--gray-700); }
 .club-login-dialog .login-code-cells > [data-filled]::after { background: var(--white); }
@@ -309,8 +313,14 @@ html:has(.club-login-dialog[data-morph="pill"]) .locked-pill { visibility: hidde
    the dim move). The sheet's own arrival is off while it morphs. 모션 줄이기: the sheet opens without it. */
 @media (prefers-reduced-motion: no-preference) {
   .club-login-dialog[data-morph="pill"] :is(.dialog-head, .dialog-body) { animation: none; }
-  ::view-transition-group(login-sheet) { animation-duration: var(--dur-nudge); animation-timing-function: var(--ease-settle); overflow: clip; border-radius: var(--control-radius); }
-  ::view-transition-old(login-sheet), ::view-transition-new(login-sheet) { height: 100%; object-fit: none; }
-  ::view-transition-new(login-sheet) { object-position: 50% 0; }
+  /* Only a plain gray box changes size: the pill's words leave at once and the sheet's form arrives once the box has
+     nearly reached its size, so no clipped or doubled words show on the way (점검 2026-11-29). Closing runs the same in
+     reverse: the form leaves, the box shrinks, the pill's words come back. */
+  ::view-transition-group(login-sheet) { animation-duration: var(--dur-nudge); animation-timing-function: var(--ease-settle); overflow: clip; border-radius: var(--control-radius); background: var(--gray-600); }
+  ::view-transition-old(login-sheet), ::view-transition-new(login-sheet) { height: 100%; object-fit: none; object-position: 50% 0; }
+  ::view-transition-old(login-sheet) { object-position: 50% 50%; animation: sheet-words-out calc(var(--dur-quick) / 2) linear both; }
+  ::view-transition-new(login-sheet) { animation: sheet-words-in var(--dur-quick) linear calc(var(--dur-nudge) - var(--dur-quick)) both; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-nudge); }
 }
+@keyframes sheet-words-out { to { opacity: 0; } }
+@keyframes sheet-words-in { from { opacity: 0; } }

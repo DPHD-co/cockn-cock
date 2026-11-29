@@ -204,7 +204,7 @@
     const voteCounts = kind === 'vote' ? window.clubModel.counts(item) : null;
     const open = kind === 'vote' && answering(item, state, helpers);
     // 카카오톡 투표의 머리, as the live memberVoteScreen: when·where, then how many answered·deadline.
-    const voteHead = kind === 'vote' ? `<p class="vote-when">${escape(helpers.dateLabel(item.date))} <span class="nowrap">${escape(item.time)}–${escape(item.endTime)}</span> · ${escape(item.place)}</p>
+    const voteHead = kind === 'vote' ? `<p class="vote-when">${escape(helpers.dateLabel(item.date))} <span class="nowrap">${escape(item.time)}–${escape(item.endTime)}</span> ·&nbsp;${escape(item.place)}</p>
             <p class="vote-meta">${open ? `${voteCounts.early + voteCounts.late + voteCounts.no}명 참여${voteCounts.waiting ? ` · 대기 ${voteCounts.waiting}명` : ''} · ` : ''}마감 ${escape(helpers.dateLabel(item.deadline))} ${escape(item.deadlineTime)}</p>` : '';
     const description = kind === 'vote'
       ? `${item.notes ? `<p class="public-share-body">${escape(item.notes)}</p>` : ''}
