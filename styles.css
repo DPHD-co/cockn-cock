@@ -64,8 +64,8 @@ p { line-height: 1.58; }
 .operator-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--menu-text-2); background: var(--menu-line); flex: none; }
 .main-shell { margin-left: var(--sidebar-width); }
 /* The phone header (사용자 결정 2026-11-29, vw-k.com처럼): the club's mark and name, the menu button, nothing else, on
-   the page's own tone with no line under it. Where you are, 뒤로, 로그인, 새 일정 and the demo's view switch sit on
-   the small line below (.topbar-sub), in the muted 16px of every second line. */
+   the page's own tone with no line under it. The screen's name is the tab bar's lit cell and 로그인 is in the menu, so
+   neither is repeated (사용자 지적 2026-11-29); only 일정 keeps a small line below for 뒤로 and 새 일정 (.topbar-sub). */
 .topbar { background: var(--paper); }
 .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 56px; }
 .topbar-brand { display: flex; align-items: center; gap: var(--space-8); min-width: 0; color: var(--ink); text-decoration: none; }
@@ -73,8 +73,8 @@ p { line-height: 1.58; }
 /* The club's name (ROLES.md 2단계: members read it here too) stays on every width; a long one ends in … */
 .topbar-brand strong { min-width: 0; overflow: hidden; font-family: var(--font-display); font-size: var(--t2); font-weight: 400; letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-sub { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: var(--touch-target); color: var(--muted); font-size: var(--t3); }
-.topbar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-sub .btn-text { min-height: var(--touch-target); color: var(--muted); font-weight: 400; }
+.topbar-sub > .btn-text:not(.schedule-back) { margin-left: auto; }
 .topbar-sub .schedule-back { gap: var(--space-4); margin-left: calc(-1 * var(--space-8)); padding-inline: var(--space-8) var(--space-12); }
 .topbar-sub .btn-text:hover { background: var(--neutral-soft); color: var(--ink); }
 .schedule-shell :is(.topbar-inner, .topbar-sub, .main-content) { max-width: 760px; margin-inline: auto; padding-inline: max(var(--space-16), env(safe-area-inset-left)) max(var(--space-16), env(safe-area-inset-right)); }
@@ -86,9 +86,6 @@ p { line-height: 1.58; }
 .sidebar-footer .view-switch { margin: var(--space-8) 0 0 var(--space-8); }
 .sidebar-footer .view-switch .btn-text { color: var(--menu-text-2); }
 .sidebar-footer .view-switch .btn-text:hover { background: var(--menu-hover); }
-@media (max-width: 520px) { .topbar-sub .demo-label { display: none; } }
-.demo-label { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--muted); background: var(--hint); border: 1px solid var(--line); padding: var(--space-8) var(--space-12); border-radius: 99px; font-size: var(--t3); font-weight: 600; white-space: nowrap; }
-.demo-label i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
 .main-content { --content-top: var(--space-32); max-width: 1400px; margin: 0 auto; padding: var(--content-top) var(--space-32) var(--space-48); }
 .page-head { display: flex; gap: var(--space-16); align-items: flex-end; justify-content: space-between; margin-bottom: var(--space-24); }
 .page-head h1 { font-size: var(--t1); font-weight: 600; }
@@ -108,7 +105,6 @@ p { line-height: 1.58; }
 .btn-small { min-height: 34px; font-size: var(--t3); padding: var(--space-4) var(--space-8); }
 .icon-button, .icon-btn { width: 38px; height: 38px; display: inline-grid; place-items: center; border: 0; background: transparent; border-radius: 8px; color: var(--muted); flex: none; padding: 0; }
 .tab-bar { display: none; }
-.topbar-actions { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 /* Icon-only buttons: + for the one create action in a page head, a magnifier for opening a row, a pencil for editing one.
    Names are aria-label + title. */
 .btn.btn-icon, :is(.heading-actions, .page-actions, .table-actions) .btn.btn-icon { width: var(--touch-target); min-width: var(--touch-target); min-height: var(--touch-target); padding: 0; }
@@ -556,7 +552,7 @@ textarea { min-height: 100px; resize: vertical; }
 }
 @media (min-width: 701px) {
   /* From 701px the sidebar carries the mark, the menu and the view switch: only 일정's own line (뒤로, 새 일정) stays. */
-  .main-shell > .topbar, .main-shell:not(.schedule-shell) > .topbar-sub, .topbar-sub .view-switch, .topbar-sub .demo-label { display: none; }
+  .main-shell > .topbar { display: none; }
 }
 @media (max-width: 700px) {
   .sidebar { display: none; }
@@ -565,7 +561,6 @@ textarea { min-height: 100px; resize: vertical; }
     padding-top: env(safe-area-inset-top); position: sticky; top: 0; z-index: 5;
   }
   :is(.topbar-inner, .topbar-sub) { padding-inline: max(var(--space-16), env(safe-area-inset-left)) max(var(--space-16), env(safe-area-inset-right)); }
-  .main-shell:not(.schedule-shell) > .topbar-sub + .main-content { --content-top: var(--space-8); }
   /* A floating dark bar of four icons follows the screen; the full menu opens from the top bar's menu button. */
   .tab-bar {
     position: fixed; z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
@@ -898,6 +893,7 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .main-content .panel, .main-content .public-share-card { border-color: transparent; }
 .main-content :is(.event-list, .name-list, .att-list, .member-records) { padding-inline: var(--space-16); border-block: 0; border-radius: 15px; background: var(--surface); }
 .main-content .home-flows .event-link { padding-inline: var(--space-16); border-bottom: 0; border-radius: 15px; background: var(--surface); }
-/* The demo's 운영진 · 회원 switch on the small line: words, the current one in ink. */
-.topbar-sub .view-switch .btn { min-height: var(--touch-target); border: 0; background: none; color: var(--muted); font-weight: 400; }
-.topbar-sub .view-switch .btn[aria-current="page"] { color: var(--ink); font-weight: 600; }
+/* The demo's 운영진 · 회원 switch in the phone menu, as at the foot of the sidebar. */
+.mobile-nav-account { margin: var(--space-16) var(--space-8) 0; padding-top: var(--space-16); border-top: 1px solid var(--menu-line); }
+.mobile-nav-account .view-switch .btn-text { color: var(--menu-text-2); }
+.mobile-nav-account .view-switch .btn-text:hover { background: var(--menu-hover); }
