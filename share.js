@@ -312,13 +312,19 @@
   function memberRoutes(helpers) {
     const { escape, dateLabel } = helpers;
     const link = (kind, id) => `href="#public-${kind}/${escape(id)}" data-route="public-${kind}/${escape(id)}"`;
-    const when = event => `${dateLabel(event.date)} ${event.time}–${event.endTime}`;
-    const deadline = event => `${dateLabel(event.deadlineDate)} ${event.deadline.slice(11)}`;
+    // 시안: the deadline as the 운영진 list says it — 오늘·내일, or month.day — so it stays on one line beside 투표하기.
+    const deadline = event => {
+      const day = event.deadlineDate;
+      const days = Math.round((Date.parse(day) - Date.parse(helpers.flowNow.day)) / 86400000);
+      return `${days === 0 ? '오늘' : days === 1 ? '내일' : `${Number(day.slice(5, 7))}.${Number(day.slice(8, 10))}`} ${event.deadline.slice(11)}`;
+    };
     const eventRow = event => {
       const { row } = eventState(event);
       const tone = row === '투표하기' ? ' member-record-open' : row === '응답 완료' ? ' member-record-done' : '';
-      return `<li class="member-record" data-date="${escape(event.date)}"><a class="member-record-link" ${link('vote', event.id)}>
-        <span><strong>${helpers.pinMark(event)}${escape(event.title)}</strong><span class="member-record-meta"><time datetime="${escape(event.date)}">${escape(helpers.kindPrefix(event) + when(event))}</time><span>${escape(event.place)}</span>${event.canVote ? `<span>투표 마감 ${escape(deadline(event))}</span>` : ''}</span></span>
+      // 시안 (일정 섹션 정보 순서): when in the date column as in the 운영진 list (date, day, start), then the title, the
+      // place and the deadline while the vote is open.
+      return `<li class="member-record" data-date="${escape(event.date)}"><a class="member-record-link member-record-dated" ${link('vote', event.id)}>${window.clubMemberLabel.eventWhen(event.date, event.time)}
+        <span><strong>${helpers.pinMark(event)}${escape(event.title)}</strong><span class="member-record-meta"><span>${escape(`${helpers.kindPrefix(event)}${event.place}`)}</span>${event.canVote ? `<span>${escape(deadline(event))} 마감</span>` : ''}</span></span>
         <span class="member-record-action${tone}">${row}</span></a></li>`;
     };
     const noticeRow = notice => `<li class="member-record"><a class="member-record-link" ${link('notice', notice.id)}>

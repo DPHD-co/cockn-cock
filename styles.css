@@ -144,6 +144,11 @@ p { line-height: 1.58; }
 .event-link:hover strong:not(.member-label) { color: var(--court); }
 .event-link strong, .event-link > svg { transition: color var(--dur-quick), translate var(--dur-quick) var(--ease-settle); }
 @media (hover: hover) { .event-link:hover > svg { color: var(--court); translate: 3px 0; } }
+/* 일정 줄의 날짜 칸 (시안: 일정 섹션 정보 순서, member-label.mjs eventWhen): month.day over the day of the week and the
+   start, before the title, so a list of 일요 정기 운동 reads by date. */
+.event-when { flex: none; display: grid; align-content: center; width: 4rem; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.3; }
+.event-when b { font-size: var(--t2); font-weight: 600; }
+.event-when span { color: var(--muted); font-size: var(--t3); }
 /* A quiet line above a list on the page: what the list is (or how many), and one text action at its end. */
 .list-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: var(--touch-target); color: var(--muted); font-size: var(--t3); }
 .list-tools :is(h2, p) { margin: 0; color: inherit; font-size: inherit; font-weight: 400; letter-spacing: 0; }
@@ -214,6 +219,17 @@ p { line-height: 1.58; }
 .name-list li > span { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .name-list small { color: var(--muted); font-size: var(--t3); }
 .name-list .btn { flex: none; margin-right: calc(-1 * var(--space-8)); }
+/* 이름표 묶음 (시안): the names wrap as tags on one white sheet; each is a 44px button that opens 응답 변경 for that
+   member (it was one 52px row and one 응답 변경 per name). A lunch or a waiting number follows the tag in grey. */
+.name-chips { display: flex; flex-wrap: wrap; gap: 0 var(--space-12); margin: 0; padding: var(--space-8) var(--space-16); list-style: none; border-radius: 15px; background: var(--surface); }
+.name-chip { display: inline-flex; align-items: center; gap: var(--space-4); min-height: var(--touch-target); padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
+button.name-chip { cursor: pointer; }
+.name-chip small { color: var(--muted); font-size: var(--t3); }
+@media (hover: hover) { button.name-chip:hover .member-label { text-decoration: underline; text-underline-offset: 3px; } }
+.vote-roster .name-group { margin: var(--space-16) 0 var(--space-8); color: var(--muted); font-size: var(--t3); font-weight: 400; }
+.vote-roster .event-past > .name-group:first-of-type { margin-top: var(--space-8); }
+.event-notes-box { margin-top: var(--space-24); }
+.settle-box .settle-copy { margin-top: var(--space-16); }
 /* 당일 출석: the whole row is the check (the round check of the checkbox, DESIGN.md 5·6); 상세 waits at the row's end.
    The count stays in sight above the tab bar. */
 .att { margin-top: var(--space-16); }

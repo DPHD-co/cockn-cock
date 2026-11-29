@@ -39,3 +39,10 @@ export function todayBox(day, count, more) {
   if (!count) return `<section class="today-line" aria-label="오늘 일정">${todayHead(day).replace('</p>', ' <span class="today-empty">· 일정 없음</span></p>')}</section>`;
   return `<section class="today-card" aria-label="오늘 일정">${todayHead(day)}<p class="today-empty">일정 ${count}개</p>${more}</section>`;
 }
+
+// 일정 줄의 날짜 칸 (시안: 일정 섹션 정보 순서): when, in one column before the title — month.day, then the day of the
+// week and the start — in the 운영진 일정 list and the members' 일정 list alike. A weekly 일요 정기 운동 has the same
+// title every week, so the date is what tells the rows apart. date is YYYY-MM-DD, time HH:MM.
+export function eventWhen(date, time) {
+  return `<time class="event-when" datetime="${date}T${time}"><b>${Number(date.slice(5, 7))}.${Number(date.slice(8, 10))}</b><span>${weekdays[new Date(`${date}T00:00:00Z`).getUTCDay()]} ${time}</span></time>`;
+}
