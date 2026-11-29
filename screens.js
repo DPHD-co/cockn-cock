@@ -260,21 +260,27 @@
 
     function members(state, ui) {
       const query = ui.memberQuery.trim().toLocaleLowerCase('ko-KR');
-      const filtered = state.members.filter(member =>
-        (ui.memberStatus === 'all' || member.status === ui.memberStatus) && member.name.toLocaleLowerCase('ko-KR').includes(query));
+      // One list as the live membersScreen: the 운영진 first, then everyone else in order; 운영진 is a filter, not a list.
+      const inGroup = member => ui.memberStatus === 'all' || (ui.memberStatus === 'organizer' ? member.role === '운영진' : member.status === ui.memberStatus);
+      const filtered = state.members.map((member, index) => ({ member, index }))
+        .sort((a, b) => (a.member.role === '운영진' ? 0 : 1) - (b.member.role === '운영진' ? 0 : 1) || a.index - b.index)
+        .map(({ member }) => member)
+        .filter(member => inGroup(member) && member.name.toLocaleLowerCase('ko-KR').includes(query));
       const activeCount = state.members.filter(member => member.status === 'active').length;
+      // The counts sit in the choices, as the live membersScreen.
+      const groupCount = { all: state.members.length, organizer: state.members.filter(member => member.role === '운영진').length, active: activeCount, inactive: state.members.length - activeCount };
       const controls = `<div class="filters">
         <label class="search-field">${icon('search')}<input type="search" data-filter="member-query" aria-label="이름 검색" placeholder="이름 검색" value="${e(ui.memberQuery)}"></label>
-        <select data-filter="member-status" aria-label="활동 상태">${[['all', '전체 상태'], ['active', '활동 중'], ['inactive', '활동 중지']].map(([value, label]) => option(value, label, ui.memberStatus)).join('')}</select>
+        <select data-filter="member-status" aria-label="회원 걸러 보기">${[['all', '전체'], ['organizer', '운영진'], ['active', '활동 중'], ['inactive', '활동 중지']].map(([value, label]) => option(value, `${label} ${groupCount[value]}명`, ui.memberStatus)).join('')}</select>
       </div>`;
       // The live 회원 명단 (views.mjs membersScreen): one row a member, the whole row opens 회원 수정; under the name 급수
       // and age, then what is not the usual (활동 중지, 운영진). 가입일 stays in 회원 수정.
       const year = Number(today.slice(0, 4));
       const rows = filtered.map(member => {
-        const marks = [...memberFacts(member, year), member.status === 'active' ? '' : '활동 중지', member.role === '운영진' ? '운영진' : ''].filter(Boolean).join(' · ');
+        const marks = [...memberFacts(member, year), member.role === '운영진' ? '운영진' : '', member.status === 'active' ? '' : '활동 중지'].filter(Boolean).join(' · ');
         return `<li><button class="event-link" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 수정"><span>${memberNameTag(member, e)}${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
       });
-      return heading('회원 관리', `전체 ${state.members.length}명 · 활동 중 ${activeCount}명`, addButton('회원 추가', 'open-member'))
+      return heading('회원 관리', '', addButton('회원 추가', 'open-member'))
         + `<div class="list-search">${controls}</div>`
         + `<div class="member-rows">${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : '<p class="muted home-empty">조건에 맞는 멤버가 없어요.</p>'}</div>`;
     }
