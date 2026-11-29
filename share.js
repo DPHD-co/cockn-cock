@@ -220,7 +220,7 @@
     const goal = 3;
     const period = (range, count) => `<div><dt>${escape(range)}</dt><dd>줄서기 인정 ${count}/${goal}회 · <strong>${count >= goal ? '목표 달성' : `${goal - count}회 남음`}</strong></dd></div>`;
     const facts = window.clubMemberLabel.memberFacts(member, year);
-    return memberPage(`<h1 tabindex="-1" class="member-page-title"><span class="name-row">${member.id === demoMe ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${escape(member.name)}${member.role === '운영진' ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
+    return memberPage(`<h1 tabindex="-1" class="member-page-title"><span class="name-row">${escape(member.name)}${member.id === demoMe ? '<span class="me-pill">내 정보</span>' : ''}${member.role === '운영진' ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
       ${facts.length ? `<p class="member-person-facts">${escape(facts.join(' · '))}</p>` : ''}
       <section class="public-share-card member-list member-record-card" aria-labelledby="person-record"><div class="public-share-content">
         <h2 id="person-record" class="sr-only">${escape(credits.period)} 출석 현황</h2>

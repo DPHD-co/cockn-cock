@@ -221,16 +221,14 @@
       // way back.
       const cancelled = event.cancelled && !event.finalized
         ? `<div class="event-cancelled"><p><strong>취소한 일정이에요.</strong> 이 브라우저에서 취소 상태를 확인할 수 있어요. 받은 응답은 그대로 있어요.</p>${action('취소 안내 복사', 'copy-event-update', event.id, { tone: 'secondary btn-small' })}${action('취소 풀기', 'restore-event', event.id, { tone: 'text btn-small' })}</div>` : '';
-      // 상단 고정 and 일정 수정 as icons at the head's top-right, 더보기 last (the live 회차 박스); the pin shows the state.
+      // One 더보기 at the head's top-right holds 상단 고정 and 일정 수정 first (the live 회차 박스, 사용자 요청 2026-11-29);
+      // a pinned event shows its mark before the title.
       const open = !event.finalized && !event.cancelled;
-      const tools = boxActions(
-        open && iconAction('pushpin', 'toggle-pin', event.id, `${event.title} 상단 고정`, {kind: 'event', pressed: Boolean(event.pinnedAt)}),
-        iconAction('edit', 'open-event', event.id, `${event.title} 일정 수정`),
-        iconAction('more', 'open-actions', event.id, `${event.title} 일정 메뉴`, {kind: 'event'}));
+      const tools = boxActions(iconAction('more', 'open-actions', event.id, `${event.title} 일정 메뉴`, {kind: 'event'}));
       const stands = event.cancelled ? '취소한 일정' : event.finalized ? '마무리 완료'
         : pollAvailable ? `공개 중 · ${dateLabel(event.deadline)} ${event.deadlineTime} 투표 마감` : `공개 중 · ${event.pollOpen || deadlinePassed(event) ? '투표 마감' : '투표 닫힘'}`;
       // The event names the screen (the live event head): its title, one line of when and where, one of where it stands.
-      return `<header class="event-head"><h1>${open ? '' : pinMark(event)}${e(event.title)}</h1>${tools}
+      return `<header class="event-head"><h1>${pinMark(event)}${e(event.title)}</h1>${tools}
           <div class="event-facts"><p>${e(kindPrefix(event))}${e(dateLabel(event.date))} ${eventTime(event)} · ${e(event.place)}</p><p class="muted">${e(stands)}</p></div></header>${cancelled}`
         + nav + (event.notes ? `<p class="event-notes">${e(event.notes)}</p>` : '')
         + (route.tab === 'attendance' ? attendance() : route.tab === 'settlement' ? finish() : poll() + guests());
@@ -239,15 +237,11 @@
     function notices(state) {
       // 상단 고정 first, in the order pinned, then the newest (the live noticesScreen).
       const ordered = [...state.notices].sort((a, b) => (a.pinnedAt ?? Infinity) - (b.pinnedAt ?? Infinity) || b.date.localeCompare(a.date));
-      // 링크 복사 · 상단 고정 · 수정 as icons at the notice's top-right, 더보기 last (the live noticesScreen).
+      // One 더보기 at the notice's top-right holds 링크 복사 · 상단 고정 · 공지 수정 and the rest (the live noticesScreen).
       const items = ordered.map(notice => `<article class="notice-item">
         <div class="box-top"><div><div class="notice-date"><time datetime="${e(notice.date)}">${e(dateLabel(notice.date))}</time></div>
-          <h2>${e(notice.title)}</h2></div>
-          ${boxActions(
-            iconAction('copy', 'copy-link', notice.id, `${notice.title} 링크 복사`, {kind: 'notice'}),
-            iconAction('pushpin', 'toggle-pin', notice.id, `${notice.title} 상단 고정`, {kind: 'notice', pressed: Boolean(notice.pinnedAt)}),
-            iconAction('edit', 'open-notice', notice.id, `${notice.title} 공지 수정`),
-            iconAction('more', 'open-actions', notice.id, `${notice.title} 공지 메뉴`, {kind: 'notice'}))}</div>
+          <h2>${pinMark(notice)}${e(notice.title)}</h2></div>
+          ${boxActions(iconAction('more', 'open-actions', notice.id, `${notice.title} 공지 메뉴`, {kind: 'notice'}))}</div>
         <p class="preserve-lines">${e(notice.body)}</p>
       </article>`);
       return heading('공지', `공지 ${items.length}개`, addButton('새 공지', 'open-notice'))
@@ -295,7 +289,7 @@
         ${people ? '' : `<button class="btn btn-secondary btn-icon" type="button" data-action="open-member" aria-label="회원 추가" title="회원 추가">${icon('plus', 20)}</button>`}</div>
         <div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('affiliation')}${choose('gender')}${choose('grade')}${choose('age')}${inactive || (!people && f.inactive) ? toggle('inactive', '활동 중지') : ''}</div>`;
       const rows = filtered.map(member => {
-        const marks = [...memberFacts(member, year), e(member.affiliation ?? ''), member.status === 'active' ? '' : '활동 중지', people ? `이번 반기 출석 ${people.attended(member)}회` : ''].filter(Boolean).join(' · ');
+        const marks = [...memberFacts(member, year).map(e), member.status === 'active' ? '' : '활동 중지', people ? `이번 반기 출석 ${people.attended(member)}회` : ''].filter(Boolean).join(' · ');
         const open = people ? `class="event-link" type="button" data-route="member-people/${e(member.id)}" aria-label="${e(member.name)} 출석 현황"`
           : `class="event-link member-row" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 정보"`;
         return `<li><button ${open}><span><span class="name-row">${people && member.id === people.me ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${memberNameTag(member, e)}${staff(member) ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
@@ -397,11 +391,11 @@
     }
 
     // A member's page (#members/:id), as the live memberDetailScreen: what the club keeps in order first, the form only
-    // after 수정 (사용자 요청 2026-11-29). Name and Staff pill, 급수 · 나이 · 소속 · 활동 중지, 전화번호 (a tap calls),
+    // after 수정 (사용자 요청 2026-11-29). Name and Staff pill, 나이 · 급수 · 소속 · 활동 중지, 전화번호 (a tap calls),
     // 생년월일, 성별, 메모, then 수정 and 비밀번호 초기화, and 회원 삭제 last.
     function memberDetail(id, state) {
       const member = state.members.find(item => item.id === id);
-      const facts = [...memberFacts(member, Number(today.slice(0, 4))), member.affiliation ?? '', member.status === 'active' ? '' : '활동 중지'].filter(Boolean);
+      const facts = [...memberFacts(member, Number(today.slice(0, 4))), member.status === 'active' ? '' : '활동 중지'].filter(Boolean);
       const birthday = /^\d{6}$/.test(member.birthday ?? '')
         ? `${member.birthYear ?? `'${member.birthday.slice(0, 2)}`}년 ${Number(member.birthday.slice(2, 4))}월 ${Number(member.birthday.slice(4, 6))}일` : '';
       const info = [
@@ -569,15 +563,19 @@
       if (dialog.kind === 'notice') {
         const notice = state.notices.find(item => item.id === dialog.id);
         if (!notice) return '';
-        // 복사·상단 고정·수정 are icons on the notice.
-        buttons.push(action('텍스트 복사', 'copy-notice', notice.id, {symbol: 'clipboard'}),
+        // 링크 복사 · 상단 고정 · 공지 수정 first (the live noticeMenu), then this demo's 텍스트 복사 and 카톡 미리보기.
+        buttons.push(action('링크 복사', 'copy-link', notice.id, {extra: 'data-kind="notice"'}),
+          action(notice.pinnedAt ? '상단 고정 풀기' : '상단 고정', 'toggle-pin', notice.id, {extra: 'data-kind="notice"'}),
+          action('공지 수정', 'open-notice', notice.id),
+          action('텍스트 복사', 'copy-notice', notice.id, {symbol: 'clipboard'}),
           action('카톡 미리보기', 'open-share', notice.id, {symbol: 'share', extra: 'data-kind="notice"'}));
       } else {
         const event = state.events.find(item => item.id === dialog.id);
         if (!event) return '';
         const open = !event.finalized && !event.cancelled;
-        // 상단 고정·일정 수정 are icons on the head, 링크 복사 on the 참석 응답 panel.
-        buttons.push(action('공지 초안 만들기', 'open-event-notice', event.id, {symbol: 'megaphone'}));
+        // 상단 고정 and 일정 수정 first (the live eventMenu); 링크 복사 is on the 참석 응답 panel.
+        if (open) buttons.push(action(event.pinnedAt ? '상단 고정 풀기' : '상단 고정', 'toggle-pin', event.id, {extra: 'data-kind="event"'}));
+        buttons.push(action('일정 수정', 'open-event', event.id), action('공지 초안 만들기', 'open-event-notice', event.id, {symbol: 'megaphone'}));
         if (open && !deadlinePassed(event)) buttons.push(action(event.pollOpen ? '투표 마감' : '투표 열기', 'toggle-poll', event.id));
         if (!event.finalized && event.roster.length) buttons.push(action('응답 조정', 'open-vote', event.id));
         buttons.push(action('카톡 미리보기', 'open-share', event.id, {symbol: 'share', extra: 'data-kind="vote"'}));

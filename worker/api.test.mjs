@@ -1232,7 +1232,7 @@ test('회원 명단: signed-in members see active members with no memo or creden
   const admin = client();
   await admin.adminLogin();
   const { member: kept } = await admin.request('/api/admin/members', {
-    method:'POST', expect:201, body:{name:'명단 회원 가', birthday:'19880517', memo:'메모는 운영진만', grade:'B', gender:'female'}
+    method:'POST', expect:201, body:{name:'명단 회원 가', birthday:'19880517', memo:'메모는 운영진만', grade:'B', gender:'female', phone:'01055556666'}
   });
   const { member: resting } = await admin.request('/api/admin/members', {method:'POST', expect:201, body:{name:'명단 회원 나', birthday:'19770210'}});
   await admin.request('/api/admin/members/' + resting.id, {method:'PATCH', body:{active:false}});
@@ -1264,6 +1264,8 @@ test('회원 명단: signed-in members see active members with no memo or creden
   assert.ok(!JSON.stringify(listing).includes('메모는 운영진만'), 'the memo never leaves the server');
   // The stored birthday (worker/migrations/0017, 비밀번호 재설정) never leaves either, only the year for the age.
   assert.ok(!JSON.stringify(listing).includes('880517'), 'the birthday never leaves the server');
+  // Nor the phone number (사용자 요청 2026-11-29: another member's 전화번호 and 생년월일 are for the organisers only).
+  assert.ok(!JSON.stringify(listing).includes('5555'), 'the phone number never leaves the server');
   const mine = listing.members.find(row => row.id === kept.id);
   assert.equal(mine.grade, 'B');
   assert.equal(mine.organizer, false);
@@ -1297,6 +1299,7 @@ test('회원 명단: signed-in members see active members with no memo or creden
   assert.ok(Array.isArray(own.record.attendance.months));
   assert.ok(!JSON.stringify(other).includes('메모'));
   assert.ok(!JSON.stringify(self).includes('880517'));
+  assert.ok(!JSON.stringify(self).includes('5555'), 'not even on my own 출석 현황');
 
   await member.request('/api/roster/' + resting.id, {expect:404});
   await member.request('/api/roster', {method:'POST', body:{}, expect:405});

@@ -574,12 +574,15 @@ export function peopleScreen(roster, user, filter) {
   return membersScreen(members, members.filter(member => member.organizer), user.id, filter, true);
 }
 
-// One person's 출석 현황 (#people/:id): back to 회원, the name (my lime dot, the Staff pill), 급수 · 나이, then the 내 기록
+// On my own page the lime dot of the lists becomes a pill that says so (사용자 결정 2026-11-29), after the name.
+const myPill = '<span class="me-pill">내 정보</span>';
+
+// One person's 출석 현황 (#people/:id): back to 회원, the name (내 정보 on my own, the Staff pill), 나이 · 급수 · 소속, then the 내 기록
 // card — counts for anyone, the dates and 내 로그인 · 로그아웃 only on my own (사용자 결정 2026-11-29).
 export function personScreen({ member, record }, user) {
   const self = member.id === user.id;
   const facts = memberFacts(member, Number(today().slice(0, 4)));
-  return memberPage(`<h1 tabindex="-1" class="member-page-title"><span class="name-row">${self ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${esc(member.name)}${member.organizer ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
+  return memberPage(`<h1 tabindex="-1" class="member-page-title"><span class="name-row">${esc(member.name)}${self ? myPill : ''}${member.organizer ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
     ${facts.length ? `<p class="member-person-facts">${esc(facts.join(' · '))}</p>` : ''}
     ${recordCard(record, { detail: self, title: '', attended: member.attended })}
     ${self ? pinCard(user) + '<div class="member-logout"><button type="button" class="share-button share-button--secondary" data-action="logout">로그아웃</button></div>' : ''}`,
@@ -984,17 +987,14 @@ export function eventScreen(events, detail, { tab = null, own = null, month = ko
       받은 응답은 그대로 있어요.</p>
       ${event.published ? button('취소 안내 복사', 'copy-event-update', { id: event.id, css: 'secondary small' }) : ''}
       ${button('취소 풀기', 'restore-event', { id: event.id, css: 'text small' })}</div>` : '';
-  // 박스 동작 (DESIGN.md 5, UX 점검표 15 힉): 상단 고정 and 회차 수정 as icons at the head's top-right, the rarely used rest
-  // in 더보기 last. The pin icon shows whether the event is pinned; without it (마무리·취소) the title keeps its mark.
+  // 박스 동작 (DESIGN.md 5): one 더보기 (점 세 개) at the head's top-right holds them all, 상단 고정 and 일정 수정 first
+  // (사용자 요청 2026-11-29: the icons crowded the title). A pinned event shows its mark before the title.
   const open = !settlement?.confirmed && !event.cancelled;
-  const tools = boxActions(
-    open && iconAction('pushpin', 'pin-event', { id: event.id, label: `${event.title} 상단 고정`, pressed: Boolean(event.pinnedAt) }),
-    iconAction('edit', 'edit-event', { label: `${event.title} 일정 수정` }),
-    iconAction('more', 'event-menu', { id: event.id, label: `${event.title} 일정 메뉴` }));
+  const tools = boxActions(iconAction('more', 'event-menu', { id: event.id, label: `${event.title} 일정 메뉴` }));
   // The event names the screen: its title, one line of when and where, one quiet line of where it stands. No box.
   const stands = event.cancelled ? '취소한 일정' : settlement?.confirmed ? '마무리 완료' : !event.published ? '공개 전 · 회원에게 보이지 않아요'
     : event.canVote ? `공개 중 · ${deadlineLabel(event.deadline)} 투표 마감` : `공개 중 · ${event.voteClosed || event.open || deadlinePassed(event) ? '투표 마감' : '투표 닫힘'}`;
-  const head = `<header class="event-head"><h1 tabindex="-1">${open ? '' : pinMark(event)}${esc(event.title)}</h1>${tools}
+  const head = `<header class="event-head"><h1 tabindex="-1">${pinMark(event)}${esc(event.title)}</h1>${tools}
       <div class="event-facts"><p>${esc(`${kindPrefix(event)}${dateLabel(event.date)} ${event.time}–${event.endTime} · ${event.place}`)}</p><p class="muted">${esc(stands)}</p></div></header>${cancelled}`;
   // The three steps of a session are tabs, as in the demo (screens.js eventDetail), so the gym check-in is one tap away.
   const current = tab ?? defaultTab(event);
@@ -1050,6 +1050,8 @@ export function voteRoster(event, roster, foldOpen = false, locked = false) {
 export function eventMenu({ event, settlement }) {
   const open = !settlement?.confirmed && !event.cancelled;
   return `<div class="menu-actions action-menu">${[
+    open ? button(event.pinnedAt ? '상단 고정 풀기' : '상단 고정', 'pin-event', { id: event.id, css: 'secondary' }) : '',
+    button('일정 수정', 'edit-event', { css: 'secondary' }),
     button(event.published ? '공개 내리기' : '링크 공개', 'publish-event', { css: 'secondary' }),
     // Opening a vote whose deadline has passed would say "열었어요" while members still cannot answer, so it waits for a new deadline.
     button(event.open ? '투표 닫기' : '투표 열기', 'toggle-vote', { css: 'secondary', disabled: !event.published || event.cancelled || (!event.open && deadlinePassed(event)) }),
@@ -1063,8 +1065,15 @@ export function eventMenu({ event, settlement }) {
 }
 
 // 공지 메뉴 (noticesScreen 더보기): the KakaoTalk preview of one notice; 복사·상단 고정·공지 수정 are icons on the notice.
+// 공지 메뉴 (사용자 요청 2026-11-29): 링크 복사, 상단 고정, 공지 수정 and 카톡 미리보기 in the one 더보기; the copies wait
+// for the notice to be public.
 export function noticeMenu(notice) {
-  return `<div class="menu-actions action-menu">${button(`${icon('share', 16)} 카톡 미리보기`, 'copy-notice', { id: notice.id, css: 'secondary', disabled: !notice.published })}</div>`;
+  return `<div class="menu-actions action-menu">${[
+    button('링크 복사', 'copy-notice-link', { id: notice.id, css: 'secondary', disabled: !notice.published }),
+    button(notice.pinnedAt ? '상단 고정 풀기' : '상단 고정', 'pin-notice', { id: notice.id, css: 'secondary' }),
+    button('공지 수정', 'edit-notice', { id: notice.id, css: 'secondary' }),
+    button(`${icon('share', 16)} 카톡 미리보기`, 'copy-notice', { id: notice.id, css: 'secondary', disabled: !notice.published }),
+  ].join('')}</div>`;
 }
 
 const recognitionLabel = { direct: '직접 인정', substitute: '대타 인정', approved: '별도 승인' };
@@ -1259,7 +1268,7 @@ export function membersScreen(members, organizers = [], me = null, filter = empt
   // 활동 중지 when so.
   const rows = ordered.map(({ member }) => {
     const staff = organizerIds.has(member.id);
-    const facts = [...memberFacts(member, year), member.affiliation ?? '', member.active ? '' : '활동 중지', people ? `이번 반기 출석 ${member.attended ?? 0}회` : ''].filter(Boolean);
+    const facts = [...memberFacts(member, year), member.active ? '' : '활동 중지', people ? `이번 반기 출석 ${member.attended ?? 0}회` : ''].filter(Boolean);
     const open = people ? `class="event-link" data-action="open-person" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 출석 현황"`
       : `class="event-link member-row" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 정보"`;
     return `<li data-search="${esc(member.name)}" data-staff="${staff}" data-active="${member.active}" data-gender="${esc(member.gender ?? '')}" data-grade="${esc(member.grade ?? '')}" data-age="${ageBand(member, year)}" data-affiliation="${esc(member.affiliation ?? '')}"${matches(member, staff) ? '' : ' hidden'}><button type="button" ${open}><span><span class="name-row">${member.id === me ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${memberNameTag(member, esc)}${staff ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>
@@ -1344,12 +1353,12 @@ export function memberScreen(member, organizer, me) {
 }
 
 // A member's page (#members/:id). Tapping a member opens what the club keeps in order first, the form only after 수정
-// (사용자 요청 2026-11-29: not straight into the inputs). The name with my dot or the Staff pill, 급수 · 나이 · 소속 ·
+// (사용자 요청 2026-11-29: not straight into the inputs). The name with 내 정보 or the Staff pill, 나이 · 급수 · 소속 ·
 // 활동 중지 under it as on the 회원 탭's page (personScreen), then 전화번호 (a tap calls), 생년월일, 성별, 메모, with
 // nothing for what is not kept; 수정 and the password button; 운영 권한 and 회원 삭제 last.
 export function memberDetailScreen(member, organizer, me) {
   const self = member.id === me;
-  const facts = [...memberFacts(member, Number(today().slice(0, 4))), member.affiliation ?? '', member.active ? '' : '활동 중지'].filter(Boolean);
+  const facts = [...memberFacts(member, Number(today().slice(0, 4))), member.active ? '' : '활동 중지'].filter(Boolean);
   const birthday = /^\d{6}$/.test(member.birthday ?? '')
     ? `${member.birthYear ?? `'${member.birthday.slice(0, 2)}`}년 ${Number(member.birthday.slice(2, 4))}월 ${Number(member.birthday.slice(4, 6))}일` : '';
   const gender = genderChoices().find(([value]) => value === member.gender)?.[1] ?? (member.gender === 'other' ? '기타' : '');
@@ -1358,7 +1367,7 @@ export function memberDetailScreen(member, organizer, me) {
     ['생년월일', esc(birthday)], ['성별', gender], ['메모', esc(member.memo ?? '')],
   ].filter(([, value]) => value);
   return `<div class="plain-page member-page-detail"><a class="member-back" href="#members">회원 관리</a>
-    <h1 tabindex="-1" class="member-page-title"><span class="name-row">${self ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${esc(member.name)}${organizer ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
+    <h1 tabindex="-1" class="member-page-title"><span class="name-row">${esc(member.name)}${self ? myPill : ''}${organizer ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
     ${facts.length ? `<p class="member-person-facts">${esc(facts.join(' · '))}</p>` : ''}
     ${info.length ? `<dl class="member-info">${info.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>` : ''}
     <div class="form-actions member-detail-actions">${button('수정', 'edit-member-form', { id: member.id, label: `${member.name} 정보 수정` })}${passwordAction(member, me)}</div>
@@ -1380,17 +1389,12 @@ export function noticeForm(notice = null) {
 }
 
 export function noticesScreen(notices) {
-  // 박스 동작 (DESIGN.md 5): 링크 복사 · 상단 고정 · 공지 수정 as icons at the notice's top-right, 더보기 last; the pin icon
-  // shows whether it is pinned.
+  // 박스 동작 (DESIGN.md 5): one 더보기 at the notice's top-right holds 링크 복사 · 상단 고정 · 공지 수정 · 카톡 미리보기
+  // (사용자 요청 2026-11-29: four icons squeezed the date and the title into broken lines). A pinned notice shows its mark.
   const items = notices.map(notice => `<article class="notice-item">
     <div class="box-top"><div><div class="notice-date"><time datetime="${esc(notice.date)}">${esc(dateLabel(notice.date))}</time><span>· ${notice.published ? '공개' : '비공개'}</span></div>
-      <h2>${esc(notice.title)}</h2></div>
-      ${boxActions(
-        iconAction('copy', 'copy-notice-link', { id: notice.id, label: `${notice.title} 링크 복사`, disabled: !notice.published }),
-        iconAction('pushpin', 'pin-notice', { id: notice.id, label: `${notice.title} 상단 고정`, pressed: Boolean(notice.pinnedAt) }),
-        iconAction('edit', 'edit-notice', { id: notice.id, label: `${notice.title} 공지 수정` }),
-        // 더보기 holds only 카톡 미리보기, which a notice not yet public cannot use: no empty menu for it.
-        notice.published && iconAction('more', 'notice-menu', { id: notice.id, label: `${notice.title} 공지 메뉴` }))}</div>
+      <h2>${pinMark(notice)}${esc(notice.title)}</h2></div>
+      ${boxActions(iconAction('more', 'notice-menu', { id: notice.id, label: `${notice.title} 공지 메뉴` }))}</div>
     ${notice.body ? `<p class="preserve-lines">${esc(notice.body)}</p>` : ''}
   </article>`);
   const shown = notices.filter(notice => notice.published).length;
