@@ -252,7 +252,7 @@ function memberCard(kind, type, title, head, content, css = '') {
 // they came from as [section, label].
 function memberPage(content, { back = null } = {}) {
   return `<div class="public-share-page member-page">
-    ${back ? `<a class="member-back" href="#${back[0]}">${icon('arrow-left', 18)} ${back[1]}</a>` : ''}${content}</div>`;
+    ${back ? `<a class="member-back" href="#${back[0]}">${back[1]}</a>` : ''}${content}</div>`;
 }
 
 // organizer: the organiser's own number (PLATFORM.md 인증).
