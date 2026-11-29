@@ -755,8 +755,9 @@ function showLoginStep(motion = '') {
   const form = loginForm(signIn.name ?? rememberedName(), signIn.numberStep);
   if (dialog.open && dialog.classList.contains('club-login-dialog')) {
     dialog.dataset.motion = motion;
-    dialog.querySelector('.dialog-body').innerHTML = form;
-    dialog.scrollTop = 0;
+    const body = dialog.querySelector('.dialog-body');
+    body.innerHTML = form;
+    body.scrollTop = 0;
     dialog.querySelector('#login-value').focus({ preventScroll: true });
   } else {
     openDialog(loginTitle, form, 'club-login-dialog', '#login-value');

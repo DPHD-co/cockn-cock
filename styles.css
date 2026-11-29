@@ -20,6 +20,8 @@ body { margin: 0; min-width: 320px; min-height: 100vh; min-height: 100dvh; backg
   scrollbar-color: var(--neutral-muted) var(--surface);
 }
 :is(.sidebar, .mobile-nav-links) { scrollbar-color: auto; }
+/* Dialogs and the picker popup keep × as far from the right edge as from the top: no reserved gutter there. */
+:is(.dialog, .picker-popup) { scrollbar-gutter: auto; }
 @supports not (scrollbar-color: auto) {
   :is(:root, .dialog, .picker-popup, .picker-clock-options)::-webkit-scrollbar { width: 8px; height: 8px; }
   :is(:root, .dialog, .picker-popup, .picker-clock-options)::-webkit-scrollbar-track { background: var(--surface); }
@@ -312,6 +314,10 @@ p { line-height: 1.58; }
 .calendar-date { display: grid; place-items: center; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; border-radius: var(--control-radius); cursor: pointer; }
 .calendar-number { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--mark-radius); font-size: var(--t3); font-variant-numeric: tabular-nums; }
 .calendar-day.is-other { color: var(--neutral-muted); }
+/* Sunday red, Saturday blue (사용자 요청 2026-11-29); gone and spillover days fade the same colour. */
+.calendar-weekdays span:first-child, .calendar-day:nth-child(7n+1) { --weekend: var(--sunday); }
+.calendar-weekdays span:last-child, .calendar-day:nth-child(7n) { --weekend: var(--saturday); }
+.calendar-weekdays span:is(:first-child, :last-child), .calendar-day:is(:nth-child(7n+1), :nth-child(7n)) .calendar-number { color: var(--weekend); }
 .calendar-day.is-today .calendar-number { text-decoration: underline; text-underline-offset: 4px; font-weight: 600; }
 .calendar-day.has-events .calendar-number { background: var(--neutral-soft); font-weight: 600; }
 .calendar-day.has-events .calendar-number::after {
@@ -333,6 +339,9 @@ p { line-height: 1.58; }
 /* A day that has gone with nothing on it: a faded number, nothing to press (사용자 결정 2026-11-27). */
 .calendar-day.is-past .calendar-date { cursor: default; }
 .calendar-day.is-past .calendar-number { color: color-mix(in srgb, var(--neutral-muted) 55%, var(--surface)); }
+.calendar-day:is(.is-other, .is-past):is(:nth-child(7n+1), :nth-child(7n)) .calendar-number { color: color-mix(in srgb, var(--weekend) 55%, var(--surface)); }
+.calendar .is-done:is(:nth-child(7n+1), :nth-child(7n)) .calendar-date[aria-pressed="false"] .calendar-number,
+.calendar[data-selected] .has-events:is(:nth-child(7n+1), :nth-child(7n)) .calendar-date[aria-pressed="false"] .calendar-number { color: color-mix(in srgb, var(--weekend) 70%, var(--surface)); }
 .calendar .calendar-date[aria-pressed="true"] .calendar-number { background: var(--calendar-selected); color: var(--neutral-ink); font-weight: 600; }
 @media (hover: hover) {
   .calendar-number { transition: background-color var(--dur-quick), color var(--dur-quick); }
@@ -507,6 +516,10 @@ input[type=checkbox]:disabled { opacity: .45; cursor: default; }
 textarea { min-height: 100px; resize: vertical; }
 .dialog { width: min(536px, calc(100% - 2 * var(--space-16))); max-width: none; max-height: calc(100dvh - 2 * var(--space-16)); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 85px var(--dialog-shadow); padding: 0; background: var(--surface); }
 .dialog::backdrop { background: var(--dialog-scrim); }
+/* The head (title + ×) stays put and only what is under it scrolls, so a scrollbar never pushes × in from the edge. */
+.dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.dialog > .dialog-head { flex: none; }
+.dialog > :not(.dialog-head) { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--neutral-muted) var(--surface); }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-8); padding: var(--space-16) var(--space-16) var(--space-12); border-bottom: 1px solid var(--line); }
 .dialog-head h2 { font-size: var(--t2); }
 /* Paragraphs, notes and the one button of a confirm stack 14px apart (the live dialogs and the demo's confirm()). */

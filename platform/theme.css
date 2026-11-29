@@ -86,6 +86,9 @@
   --error: #9d2e30;
   --error-line: #b13f39;
   --error-soft: #fff1ef;
+  /* 일정 달력 weekend digits only (사용자 요청 2026-11-29): Sunday red, Saturday blue, both 5:1 or more on white. */
+  --sunday: #c33d36;
+  --saturday: #3466ad;
   --font-text: "Wanted Sans UI", "Wanted Sans", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --font-display: "Nexen Tire", var(--font-text);
   --safe-top: env(safe-area-inset-top, 0px);
