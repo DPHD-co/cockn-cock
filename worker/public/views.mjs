@@ -529,7 +529,7 @@ export function memberEventsScreen({ events }, monthEvents, user, { month, selec
   // Before sign-in (사용자 결정 2026-11-29) the 일정 tab shows behind frosted glass, out of reach, with one pill in the
   // middle that opens 로그인. A vote link from the 단체방 (#event/<id>) still opens without sign-in (로그인 없이 보기).
   if (!user) return memberPage(`<div class="locked-view" inert>${content}</div>
-    <button type="button" class="locked-pill" data-action="sign-in">로그인해야 볼 수 있어요</button>`);
+    <button type="button" class="locked-pill" data-action="sign-in">${icon('lock')}로그인해야 볼 수 있어요</button>`);
   return memberPage(content);
 }
 

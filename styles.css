@@ -923,8 +923,9 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
    white card: TODAY, the date, 일정 없음 and 일정 더 보기. */
 .today-card { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-16); border-radius: 15px; background: var(--surface); }
 .today-in { display: grid; gap: var(--space-2); margin-bottom: var(--space-8); }
-/* TODAY is the one lime mark on the home (lime = 지금). The date sits on the same line at body size, not a headline. */
-.today-label { margin-right: var(--space-4); padding: var(--space-2) var(--space-8); border-radius: 6px; background: var(--lime); color: var(--ink); font-weight: 700; letter-spacing: .08em; }
+/* TODAY is the one lime mark on the home (lime = 지금): plain bold text over a solid lime highlighter stroke (lime text on
+   white is 1.19:1, unreadable, so the lime goes under the black letters). The date sits on the same line at body size. */
+.today-label { margin-right: var(--space-4); color: var(--ink); font-weight: 700; letter-spacing: .08em; text-decoration: underline var(--lime); text-decoration-thickness: .5em; text-underline-offset: -.32em; text-decoration-skip-ink: none; }
 .today-date { margin: 0; color: var(--muted); font-size: var(--t3); font-weight: 400; }
 .today-date strong { color: var(--ink); font-weight: 600; }
 .today-empty { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--t3); }
