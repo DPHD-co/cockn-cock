@@ -64,6 +64,7 @@ function setup(t) {
     let cookie = '';
     let setCookie = '';
     let setCookies = [];
+    const jar = new Map();
     return {
       get cookie() { return cookie; },
       get setCookie() { return setCookie; },
@@ -86,10 +87,16 @@ function setup(t) {
           setCookies = response.headers.getSetCookie();
           const [header] = setCookies;
           setCookie = header;
-          assert.match(header, /HttpOnly/);
-          assert.match(header, /Secure/);
-          assert.match(header, /SameSite=Lax/);
-          cookie = header.split(';')[0];
+          // A browser keeps every cookie by name: the session and, after a sign-in, the 기기 기억 note.
+          for (const each of setCookies) {
+            assert.match(each, /HttpOnly/);
+            assert.match(each, /Secure/);
+            assert.match(each, /SameSite=Lax/);
+            const [pair] = each.split(';');
+            const name = pair.slice(0, pair.indexOf('='));
+            jar.set(name, /Max-Age=0(;|$)/.test(each) ? null : pair);
+          }
+          cookie = [...jar.values()].filter(Boolean).join('; ');
         }
         return payload;
       },
@@ -435,8 +442,9 @@ test('a fresh browser signs in with an administrator name and PIN alone', async 
   await browser.login(name, env.CLUB_ADMIN_PASSWORD, 401);
   assert.equal(browser.cookie, '');
   assert.equal((await browser.login(name, adminPin)).user.role, 'admin');
-  assert.equal(browser.setCookies.length, 1);
+  assert.equal(browser.setCookies.length, 2, 'the session and the 기기 기억 note');
   assert.match(browser.setCookie, /^__Host-suncok19-member=/);
+  assert.match(browser.setCookies[1], /^__Host-suncok19-device=[0-9a-f-]{36}\.\d{10}\.[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=31536000; Secure$/);
   assert.equal((await browser.request('/api/admin/session')).user.role, 'admin');
   await browser.request('/api/admin');
 });
@@ -1360,4 +1368,45 @@ test('회원 삭제: organisers remove a member with their records, never themse
   assert.equal(report.members.find(row => row.id === stays.id).periods.reduce((sum, count) => sum + count, 0), 1, 'the others keep theirs');
   await signedIn.request('/api/roster', {expect:401});
   await admin.request('/api/admin/members/' + gone.id + '/delete', {method:'POST', body:{}, expect:404});
+});
+
+test('기기 기억: wrong tries from everywhere lock an organiser\'s name, except on a device they signed in on before', async t => {
+  const { client } = setup(t);
+  const phone = client('203.0.113.50');
+  assert.equal((await phone.adminLogin()).user.role, 'admin');
+  await phone.request('/api/admin/logout', {method:'POST', body:{}});
+  assert.match(phone.cookie, /suncok19-device=/, 'the note stays after sign-out');
+  assert.doesNotMatch(phone.cookie, /suncok19-member=/);
+  // Someone tries the organiser's name from 20 places: the shared budget runs out.
+  for (let place = 1; place <= 20; place++) await client(`198.51.100.${place}`).adminLogin({ pin:'000001', expect:401 });
+  await client('198.51.100.99').adminLogin({ expect:429 });
+  // The organiser's own phone still signs in (from a new place too), with the right number only.
+  assert.equal((await phone.adminLogin()).user.role, 'admin');
+  const note = phone.cookie.split('; ').find(pair => pair.includes('-device='));
+  const moved = client('192.0.2.7'); // the same phone on another network
+  assert.equal((await moved.request('/api/login', {method:'POST', body:{name:adminId, credential:adminPin}, headerCookie:note})).user.role, 'admin');
+  await phone.request('/api/admin/logout', {method:'POST', body:{}});
+  await phone.adminLogin({ pin:'000002', expect:401 });
+  // A note forged or signed for someone else does not free anyone.
+  const forged = client('192.0.2.8');
+  const [, id, expires] = /suncok19-device=([0-9a-f-]{36})\.(\d{10})\./.exec(phone.cookie);
+  await forged.request('/api/login', {method:'POST', body:{name:adminId, credential:adminPin}, expect:429,
+    headerCookie:`__Host-suncok19-device=${id}.${expires}.${'0'.repeat(64)}`});
+  // The note still keeps this place's own limit: five wrong tries here, then the sixth waits.
+  const noted = client('192.0.2.9');
+  for (let i = 0; i < 5; i++) await noted.request('/api/login', {method:'POST', body:{name:adminId, credential:'000003'}, expect:401, headerCookie:note});
+  await noted.request('/api/login', {method:'POST', body:{name:adminId, credential:adminPin}, expect:429, headerCookie:note});
+  // A member's own genuine note does not free an organiser's name.
+  const member = client('192.0.2.10');
+  await phone.adminLogin();
+  await phone.request('/api/admin/members', {method:'POST', expect:201, body:{name:'노트회원', birthday:'19900101', gender:'female', grade:'C'}});
+  await member.login('노트회원', '900101');
+  const memberNote = member.cookie.split('; ').find(pair => pair.includes('-device='));
+  assert.ok(memberNote);
+  await client('192.0.2.11').request('/api/login', {method:'POST', body:{name:adminId, credential:adminPin}, expect:429, headerCookie:memberNote});
+  // Changing the number voids every older note (a lost phone stops counting), and the phone that changed it gets a new one.
+  await phone.request('/api/admin/pin', {method:'POST', body:{currentPin:adminPin, newPin:'316794'}});
+  await client('192.0.2.12').request('/api/login', {method:'POST', body:{name:adminId, credential:'316794'}, expect:429, headerCookie:note});
+  assert.equal((await client('192.0.2.13').request('/api/login', {method:'POST', body:{name:adminId, credential:'316794'},
+    headerCookie:phone.cookie.split('; ').find(pair => pair.includes('-device='))})).user.role, 'admin');
 });

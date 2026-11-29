@@ -57,7 +57,8 @@ function json(body, status = 200, cookie) {
     'X-Content-Type-Options': 'nosniff',
     'Cross-Origin-Resource-Policy': 'same-origin'
   });
-  if (cookie) headers.set('Set-Cookie', cookie);
+  // A sign-in sets two: the session and the 기기 기억 note (auth.mjs startSession).
+  for (const value of [cookie].flat()) if (value) headers.append('Set-Cookie', value);
   return Response.json(body, { status, headers });
 }
 
