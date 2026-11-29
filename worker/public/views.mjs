@@ -535,9 +535,9 @@ export function memberNoticesScreen({ notices }) {
 // 내 기록: the record, then the PIN 안내 for a birthday or temporary sign-in; before sign-in what signing in adds.
 export function memberRecordScreen({ record }, user = null) {
   // 내 기록 before sign-in (사용자 지적 2026-11-29: a lone button looked bare): the common empty state, one card with
-  // the tab's icon, its name, one line of what it holds and 로그인.
+  // the tab's icon, one line of what it holds and 로그인; the tab's name is for reading programs only (사용자 결정 2026-11-29).
   if (!user) return memberPage(`<section class="public-share-card member-empty" aria-labelledby="member-empty-title">
-    <span class="member-empty-mark">${icon('user', 28)}</span><h1 id="member-empty-title" tabindex="-1">내 기록</h1>
+    <span class="member-empty-mark">${icon('user', 28)}</span><h1 id="member-empty-title" class="sr-only" tabindex="-1">내 기록</h1>
     <p>로그인하면 내 출석과 줄서기 기록을 볼 수 있어요.</p>
     <button type="button" class="share-button share-button--primary" data-action="sign-in">로그인</button></section>`);
   return memberPage(recordCard(record) + pinCard(user));
