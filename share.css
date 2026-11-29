@@ -812,3 +812,10 @@
   .public-story-head { padding: var(--space-32); }
   .member-page { padding-top: var(--space-32); }
 }
+
+/* 내 기록 before sign-in: the usual empty state on one white card, centred. */
+.member-empty { display: grid; justify-items: center; gap: var(--space-8); padding: var(--space-48) var(--space-24) var(--space-32); text-align: center; }
+.member-empty-mark { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: var(--space-8); border-radius: 50%; background: var(--hint); color: var(--ink); }
+.main-content .member-empty h1 { margin: 0; font-size: var(--t2); font-weight: 600; }
+.member-empty p { margin: 0; color: var(--muted); word-break: keep-all; }
+.member-empty .share-button { justify-self: stretch; margin-top: var(--space-16); }
