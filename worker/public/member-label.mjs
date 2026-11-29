@@ -29,7 +29,7 @@ export function memberNameTag(member, escape) {
 // own: 일정 없음 and a way to the 일정 tab (todayBox). day is today's YYYY-MM-DD (Asia/Seoul).
 const weekdays = '일월화수목금토';
 export function todayHead(day) {
-  return `<p class="today-label">TODAY</p><p class="today-date"><strong>${Number(day.slice(8, 10))}일</strong> ${weekdays[new Date(`${day}T00:00:00Z`).getUTCDay()]}요일</p>`;
+  return `<p class="today-date"><span class="today-label">TODAY</span> <strong>${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일</strong> ${weekdays[new Date(`${day}T00:00:00Z`).getUTCDay()]}요일</p>`;
 }
 export function todayBox(day, count, more) {
   return `<section class="today-card" aria-label="오늘 일정">${todayHead(day)}<p class="today-empty">${count ? `일정 ${count}개` : '일정 없음'}</p>${more}</section>`;
