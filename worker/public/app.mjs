@@ -3,7 +3,7 @@ import {
   accountActions, adminHome, adminMenu, adminShell, appSections, attendanceForm, attendanceRow, attendanceCount, brand, button,
   countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, homeFlows, homeNow, noticeMenu,
   icon, loader, loadingPage, menuIcon, messagePage,
-  guestForm, homeScreen, loginForm, memberAccess, memberEventsScreen, memberForm, memberNoticesScreen, memberRecordScreen, membersScreen,
+  guestForm, homeScreen, loginForm, loginTitle, memberAccess, memberEventsScreen, memberForm, memberNoticesScreen, memberRecordScreen, membersScreen,
   memberVoteScreen, noticeForm, noticeScreen, organizerForm, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
   rulesScreen, sharePreview, today, voteRoster, voteShareAction, voteSummary,
 } from './views.mjs';
@@ -671,7 +671,7 @@ function showLoginStep(motion = '') {
     dialog.scrollTop = 0;
     dialog.querySelector('#login-value').focus({ preventScroll: true });
   } else {
-    openDialog('로그인', form, 'club-login-dialog', '#login-value');
+    openDialog(loginTitle, form, 'club-login-dialog', '#login-value');
   }
 }
 
@@ -789,6 +789,13 @@ async function doAction(action, itemId, tab) {
     case 'admin-menu':
       openAdminMenu();
       break;
+    case 'login-help': {
+      const guide = dialog.querySelector('#login-guide');
+      if (!guide) break;
+      guide.hidden = !guide.hidden;
+      dialog.querySelector('.login-help-toggle')?.setAttribute('aria-expanded', String(!guide.hidden));
+      break;
+    }
     // 운영 홈 "내 응답은 아직이에요 · 지금 하기": the event's 참석 투표 with 내 응답 unfolded.
     case 'my-vote':
       await doAction('open-event', itemId, 'poll');

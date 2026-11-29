@@ -285,10 +285,10 @@ function pinCard(user) {
     <button type="button" class="share-button share-button--secondary" data-action="pin">PIN 만들기</button></section>`;
 }
 
-// Before sign-in: what signing in adds (홈, 내 기록).
-const signInCard = `<section class="member-pin" aria-labelledby="member-sign-in-title"><h2 id="member-sign-in-title">로그인</h2>
-    <p>성함과 6자리로 한 번 로그인하면 이 휴대폰에서 6개월 동안 유지돼요. 장소와 안내, 공지 전체, 내 기록을 보고 투표할 수 있어요.</p>
-    <button type="button" class="share-button share-button--secondary" data-action="sign-in">로그인</button></section>`;
+// Before sign-in (홈, 내 기록): one 로그인 button and nothing else (사용자 결정 2026-11-29: how long it lasts and what it
+// opens need no telling).
+const signInCard = `<section class="member-pin member-sign-in" aria-label="로그인">
+    <button type="button" class="share-button share-button--primary" data-action="sign-in">로그인</button></section>`;
 
 // 응답 현황: how many answered each way, never who (worker/api.mjs countColumns), drawn like the club's 카카오톡 투표:
 // a bar per choice as a share of everyone coming (선발 + 후발); 불참 is said beside the total. The live CSP blocks style
@@ -337,7 +337,7 @@ function voteResponse(event, vote, eligible, voteSaved = false, signedIn = true)
   if (event.cancelled) {
     response = `<div class="public-form">${current}<p class="public-status"><strong>이 일정은 취소됐어요.</strong>${event.notes ? '위 안내를 확인해 주세요.' : ''}</p></div>`;
   } else if (event.canVote && !signedIn) {
-    response = `<div class="public-form"><p class="public-status"><strong>투표하려면 로그인해 주세요.</strong>성함과 6자리로 한 번 로그인하면 이 휴대폰에서 계속 바로 투표할 수 있어요.</p>
+    response = `<div class="public-form"><p class="public-status"><strong>투표하려면 로그인해 주세요.</strong></p>
       <button class="share-button share-button--primary" type="button" data-action="sign-in">로그인하고 투표하기</button></div>`;
   } else if (event.canVote && eligible) {
     response = `<form class="public-form" data-form="vote" data-id="${esc(event.id)}">${current}
@@ -551,11 +551,14 @@ export function loginForm(name, numberStep) {
       </div>
       <button type="submit" class="btn btn-primary login-submit"${numberStep ? ' hidden' : ''}>${numberStep ? '로그인' : '다음'}</button>
     </form>
-    <details class="login-help"><summary>로그인 도움말</summary><div class="login-guide">
+    <div class="login-guide" id="login-guide" hidden>
       <p><strong>회원</strong> 생년월일 뒤 6자리, 내 PIN 또는 임시 번호</p><p><strong>운영진</strong> 운영 번호 6자리</p>
-    </div></details>
-    <p class="login-browse">${button('로그인 없이 보기', 'close', { css: 'text small' })}</p>`;
+    </div>`;
 }
+
+// The login dialog's title with its one help button (사용자 결정 2026-11-29): ? beside 로그인 shows which six digits,
+// in place of a 로그인 도움말 fold; closing is ×, Esc or the backdrop, with no 로그인 없이 보기 button.
+export const loginTitle = `로그인<button type="button" class="icon-button login-help-toggle" data-action="login-help" aria-expanded="false" aria-controls="login-guide" aria-label="로그인 도움말"><span aria-hidden="true">?</span></button>`;
 
 export function messagePage(title, body, actions = '') {
   return `<main id="main-content" class="public-share-page" tabindex="-1"><div class="public-share-card"><h1>${title}</h1>

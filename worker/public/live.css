@@ -153,16 +153,18 @@ button[data-pending]:not([hidden])::after { content: ''; position: absolute; ins
 /* Club sign-in uses the dialog over the current schedule, notice or home. */
 .club-login-dialog { width: min(400px, calc(100% - 2 * var(--space-16))); --focus: var(--neutral-ink); }
 .club-login-dialog .dialog-close { width: var(--touch-target); height: var(--touch-target); }
-.club-login-dialog :is(.login-browse .btn, .dialog-close, .login-back) { color: var(--neutral-muted); }
-.club-login-dialog :is(.login-browse .btn, .dialog-close, .login-back):hover { background: var(--neutral-soft); }
-.login-browse { margin: 0; text-align: center; }
-.login-browse .btn { min-height: var(--touch-target); }
+.club-login-dialog :is(.dialog-close, .login-back, .login-help-toggle) { color: var(--neutral-muted); }
+.club-login-dialog :is(.dialog-close, .login-back, .login-help-toggle):hover { background: var(--neutral-soft); }
+/* ? beside the title: a 24px ring in a 44px target; it shows the guide under the form. */
+.club-login-dialog #dialog-title { display: flex; align-items: center; gap: var(--space-4); }
+.login-help-toggle { width: var(--touch-target); height: var(--touch-target); }
+.login-help-toggle span { display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid currentColor; border-radius: 50%; font-size: var(--t3); font-weight: 600; line-height: 1; }
+.login-help-toggle[aria-expanded="true"] { color: var(--neutral-ink); }
 .login-form { gap: var(--space-12); }
 .club-login-dialog .login-form { margin-top: 0; }
 .login-field > label { display: block; margin-bottom: var(--space-8); color: var(--neutral-muted); font-size: var(--t3); font-weight: 600; }
 .login-label-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .login-label-row label { color: var(--muted); font-size: var(--t3); font-weight: 600; }
-.login-help summary { cursor: pointer; min-height: var(--touch-target); padding-block: var(--space-12); color: var(--neutral-muted); font-size: var(--t3); font-weight: 600; }
 .login-guide { display: grid; gap: var(--space-8); padding: var(--space-8) var(--space-12); border-radius: 8px; background: var(--neutral-soft); font-size: var(--t3); word-break: keep-all; }
 .login-greeting { display: flex; align-items: center; gap: var(--space-8); padding-top: var(--space-4); }
 .login-greeting p { font-weight: 600; overflow-wrap: anywhere; }
