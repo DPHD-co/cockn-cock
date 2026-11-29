@@ -361,14 +361,14 @@ test('organisers are members with the 운영 권한: they vote, and share a name
   await admin.adminLogin();
   const name = '가상 같은 이름 운영진';
   const {member} = await admin.request('/api/admin/members', {method:'POST', expect:201, body:{name, birthday:'19820303'}});
-  const issued = await admin.request('/api/admin/organizers', {method:'POST', expect:201, body:{name}});
+  const issued = await admin.request('/api/admin/organizers', {method:'POST', expect:201, body:{name, birthday:'790411'}});
   // Two people can share a name: issuing makes a new account and never gives a member of that name the 운영 권한.
   assert.notEqual(issued.organizer.id, member.id);
   assert.deepEqual((await DB.prepare('SELECT id, organizer FROM members WHERE name = ? ORDER BY organizer').bind(name).all()).results
     .map(row => ({...row})), [{id:member.id, organizer:0}, {id:issued.organizer.id, organizer:1}]);
   const memberBrowser = client('203.0.113.40');
   assert.equal((await memberBrowser.login(name, '820303')).user.id, member.id);
-  assert.equal((await client('203.0.113.41').login(name, issued.temporaryPin)).user.id, issued.organizer.id);
+  assert.equal((await client('203.0.113.41').login(name, '790411')).user.id, issued.organizer.id);
   // Sessions are member sessions now: 재발급·해지 with a member who has no 운영 권한 changes nothing and signs no one out.
   await admin.request('/api/admin/organizers/' + member.id, {method:'PATCH', body:{active:false}, expect:404});
   await admin.request('/api/admin/organizers/' + member.id + '/reset', {method:'POST', body:{}, expect:404});

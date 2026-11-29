@@ -2,7 +2,7 @@ import { shuttlecockMark } from './shuttlecock.mjs';
 import { loadingCenter, shellSkeleton } from './skeleton.mjs';
 import { awaitingVote, eventStage, finished, flowOrder, koreanNow, memberOrder } from './flow.mjs';
 import { calendarBlock, calendarDayPanel, calendarPanel, calendarToggle } from './calendar.mjs';
-import { genderChoices, genderField, gradeChoices, memberFacts, memberNameTag, todayBox, todayHead } from './member-label.mjs';
+import { genderChoices, gradeChoices, memberFacts, memberNameTag, todayBox, todayHead } from './member-label.mjs';
 
 // Markup follows the demo (app.js, screens.js, share.js) so both share styles.css and share.css. See DESIGN.md.
 const escapeChars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -1239,7 +1239,7 @@ export function memberRowMenu(member, organizer, me) {
     button('회원 정보', 'edit-member', { id: member.id, css: 'secondary' }),
     !self && organizer ? button('운영 권한 끄기', 'remove-organizer', { id: member.id, css: 'secondary' }) : '',
     !self && !organizer && member.active ? button('운영 권한 켜기', 'grant-organizer', { id: member.id, css: 'secondary' }) : '',
-    self ? button('비밀번호 변경', 'pin', { css: 'secondary' }) : member.active ? button('비밀번호 재설정', 'reset-member', { id: member.id, css: 'secondary' }) : '',
+    self ? button('비밀번호 변경', 'pin', { css: 'secondary' }) : member.active ? button('비밀번호 초기화', 'reset-member', { id: member.id, css: 'secondary' }) : '',
     !self ? button(member.active ? '활동 중지' : '활동으로 되돌리기', 'toggle-member-active', { id: member.id, css: 'text' }) : '',
   ].join('')}</div>`;
 }
@@ -1289,10 +1289,16 @@ function organizerAccess(member, organizer, me) {
   if (!organizer && !member.active) return '';
   const body = organizer
     ? `<p>${organizer.mustChange ? word('자기 번호 정하기 전', 'due') : word('운영 메뉴 사용 중', 'quiet')}</p>
-      <div class="name-actions">${button('번호 재발급', 'reset-organizer', { id: member.id, css: 'secondary small', label: `${member.name} 운영 번호 재발급` })}
-      ${button('운영 권한 끄기', 'remove-organizer', { id: member.id, css: 'text small', label: `${member.name} 운영 권한 끄기` })}</div>`
+      <div class="name-actions">${button('운영 권한 끄기', 'remove-organizer', { id: member.id, css: 'text small', label: `${member.name} 운영 권한 끄기` })}</div>`
     : button('운영 권한 켜기', 'grant-organizer', { id: member.id, css: 'secondary small', label: `${member.name} 운영 권한 켜기` });
   return `<section class="member-access" aria-labelledby="member-organizer-title"><h3 id="member-organizer-title">운영 권한</h3>${body}</section>`;
+}
+
+// 성별: two buttons, 남성 and 여성, and nothing else (사용자 결정 2026-11-29). A member saved with none keeps none until
+// one is pressed.
+function genderPick(current) {
+  return `<fieldset class="form-field gender-pick"><legend>성별</legend><div>${genderChoices().map(([value, label]) =>
+    `<label><input type="radio" name="gender" value="${value}"${current === value ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`;
 }
 
 // 회원 정보 (사용자 결정 2026-11-29): 상태 and 역할 are dropdowns like the others, and the button just says 저장.
@@ -1304,10 +1310,9 @@ function memberForm(member = null, me = null) {
   });
   return form('member', `<div class="form-grid">${field('이름', 'name', member?.name, { wide: true, attrs: 'maxlength="60" required' })}
     ${birthday}
-    ${select('성별', 'gender', genderField(member?.gender ?? ''), member?.gender ?? '')}
+    ${genderPick(member?.gender ?? '')}
     ${select('급수', 'grade', gradeChoices(), member?.grade ?? '')}
     ${field('소속', 'affiliation', member?.affiliation ?? '', { attrs: 'maxlength="40" autocomplete="off"' })}
-    ${member ? field('출생연도', 'birthYear', member.birthYear ?? '', { attrs: 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"' }) : ''}
     ${member ? select('상태', 'active', [['true', '활동 중'], ['false', '활동 중지']], String(member.active)) : select('역할', 'role', [['member', '회원'], ['organizer', '운영진']], 'member')}
     ${textarea('메모 (운영진만 볼 수 있어요)', 'memo', member?.memo, 'rows="3" maxlength="500"')}</div>`, '저장', member?.id, '', passwordAction(member, me));
 }
@@ -1316,7 +1321,7 @@ function memberForm(member = null, me = null) {
 export function resetBirthdayForm(memberId) {
   return form('reset-member', `<div class="form-grid">${field('생년월일 6자리', 'birthday', '', {
     wide: true, attrs: 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required',
-  })}</div>`, '되돌리기', memberId);
+  })}</div>`, '초기화', memberId);
 }
 
 // Beside 저장, in the same row (사용자 지적 2026-11-29: no section or explanation of its own): 비밀번호 재설정 for someone else
@@ -1325,7 +1330,7 @@ export function resetBirthdayForm(memberId) {
 function passwordAction(member, me) {
   if (!member) return '';
   if (member.id === me) return button('비밀번호 변경', 'pin', { css: 'secondary' });
-  return button('비밀번호 재설정', 'reset-member', { id: member.id, css: 'secondary', disabled: !member.active, label: `${member.name} 비밀번호 재설정` });
+  return button('비밀번호 초기화', 'reset-member', { id: member.id, css: 'secondary', disabled: !member.active, label: `${member.name} 비밀번호 초기화` });
 }
 
 // A member's own page (#members/:id) or 회원 추가 (#members/new): back to 회원 관리, the form with 저장 and the password

@@ -949,3 +949,12 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .search-add .btn-icon { width: var(--touch-target); min-height: var(--touch-target); }
 /* A long press opens the row's menu: no text selection or system callout on the way. */
 .member-row { -webkit-touch-callout: none; user-select: none; }
+/* 성별: two buttons, 남성 and 여성 (사용자 결정 2026-11-29), the pressed one lime like the filter chips. */
+.gender-pick { margin: 0; padding: 0; border: 0; }
+.gender-pick legend { margin-bottom: var(--space-8); font-size: var(--t3); font-weight: 600; }
+.gender-pick > div { display: flex; gap: var(--space-8); }
+.gender-pick label { position: relative; flex: 1; }
+.gender-pick input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.gender-pick span { display: flex; align-items: center; justify-content: center; min-height: var(--touch-target); border: 1px solid var(--field-line); border-radius: var(--control-radius); background: var(--surface); font-size: var(--t3); }
+.gender-pick input:checked + span { border-color: var(--ink); background: var(--lime); font-weight: 600; }
+.gender-pick input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }

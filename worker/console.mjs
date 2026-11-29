@@ -3,7 +3,7 @@
 // The server draws every page with the live stylesheet; there is no script, and the forms post back here.
 import {
   ApiError, currentSeconds, equalDigest, isAdminId, isSixDigitPin, makeMemberCredential, randomHex, releaseAttempt,
-  reserveAttempt, sql, temporaryPin
+  reserveAttempt, sql, birthdayDigits
 } from './auth.mjs';
 import { issueOrganizer, organizerName, reissueOrganizer, retireOrganizer } from './organizers.mjs';
 import { actionLabels, audit, auditTime, consoleActor } from './audit.mjs';
@@ -163,11 +163,12 @@ async function createClub(env, legacy, form) {
     defaultPlace: field(form, 'place', '기본 장소', 60, { required: false })
   };
   const organizer = field(form, 'organizer', '첫 운영진 성함', 60);
+  // The first organiser signs in first with their birthday, never a random number (사용자 결정 2026-11-29).
+  const birthday = birthdayDigits(form.get('birthday'));
   if (legacy.has(slug) || await findClub(env, slug) !== null) throw new ApiError(409, '이미 쓰는 모임 주소예요. 다른 주소를 입력해 주세요.');
   const scope = await scopeEnv(club, legacy, env);
   if (!scope) throw new ApiError(503, '인증 비밀값(CLUB_AUTH_PEPPER)을 확인해 주세요.');
-  const pin = temporaryPin();
-  const { hash, salt, version } = await makeMemberCredential(scope, pin);
+  const { hash, salt, version } = await makeMemberCredential(scope, birthday);
   const now = currentSeconds();
   const organizerId = crypto.randomUUID();
   try {
@@ -175,8 +176,8 @@ async function createClub(env, legacy, form) {
       sql(env.DB, `INSERT INTO clubs (id, name, subtitle, schedule, default_place, status, created_at)
         VALUES (?, ?, ?, ?, ?, 'active', ?)`, slug, club.name, club.subtitle, club.schedule, club.defaultPlace, now),
       // The first organiser is a member with the 운영 권한 (ROLES.md 1단계); a new club has no events to join yet.
-      sql(env.DB, `INSERT INTO members (id, club_id, name, credential_salt, credential_hash, credential_version, must_change, organizer)
-        VALUES (?, ?, ?, ?, ?, ?, 1, 1)`, organizerId, slug, organizer, salt, hash, version)
+      sql(env.DB, `INSERT INTO members (id, club_id, name, credential_salt, credential_hash, credential_version, must_change, organizer, birthday)
+        VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?)`, organizerId, slug, organizer, salt, hash, version, birthday)
     ]);
   } catch (error) {
     if (await findClub(env, slug) === null) throw error;
@@ -184,21 +185,21 @@ async function createClub(env, legacy, form) {
   }
   await audit(env.DB, slug, consoleActor, 'club.create', slug, () => club.name);
   await audit(env.DB, slug, consoleActor, 'organizer.add', organizerId, () => organizer);
-  return { title: '모임을 만들었어요', club, organizer, pin };
+  return { title: '모임을 만들었어요', club, organizer };
 }
 
 async function addOrganizer(env, legacy, slug, form) {
   const { club, scope } = await scoped(env, legacy, slug);
-  const issued = await issueOrganizer(scope, organizerName(form.get('organizer')));
+  const issued = await issueOrganizer(scope, organizerName(form.get('organizer')), form.get('birthday'));
   await audit(env.DB, slug, consoleActor, 'organizer.add', issued.id, () => issued.name);
-  return { title: '운영진 추가', club, organizer: issued.name, pin: issued.pin };
+  return { title: '운영진 추가', club, organizer: issued.name };
 }
 
-async function resetOrganizer(env, legacy, slug, id) {
+async function resetOrganizer(env, legacy, slug, id, form) {
   const { club, scope } = await scoped(env, legacy, slug);
-  const issued = await reissueOrganizer(scope, id);
+  const issued = await reissueOrganizer(scope, id, form.get('birthday') ?? '');
   await audit(env.DB, slug, consoleActor, 'organizer.reset', id, () => issued.name);
-  return { title: '비밀번호 재설정', club, organizer: issued.name, pin: issued.pin };
+  return { title: '비밀번호 재설정', club, organizer: issued.name };
 }
 
 async function removeOrganizer(env, legacy, slug, id) {
@@ -223,7 +224,7 @@ async function overview(env, legacy) {
       (SELECT MAX(date) FROM events WHERE club_id = c.id AND date <= ?) AS last_date,
       (SELECT MIN(date) FROM events WHERE club_id = c.id AND date > ?) AS next_date
       FROM clubs c`, today, today),
-    sql(env.DB, 'SELECT id, club_id, name, active, must_change FROM members WHERE organizer = 1 ORDER BY name, id')
+    sql(env.DB, 'SELECT id, club_id, name, active, must_change, birthday IS NOT NULL AS has_birthday FROM members WHERE organizer = 1 ORDER BY name, id')
   ])]);
   const counts = new Map(numbers.results.map(row => [row.id, row]));
   return {
@@ -267,7 +268,8 @@ function organizerRows(club) {
   const base = `/console/clubs/${escape(club.slug)}/organizers`;
   const rows = club.organizers.map(row => `<li><span><strong>${escape(row.name)}</strong>
       <small>${row.must_change ? '<span class="state-word state-due">자기 번호 정하기 전</span>' : '<span class="state-word state-quiet">사용 중</span>'}</small></span>
-      <div class="name-actions">${postButton(`${base}/${row.id}/reset`, '번호 재발급', 'btn-text btn-small')}
+      <div class="name-actions">${row.has_birthday ? postButton(`${base}/${row.id}/reset`, '비밀번호 재설정', 'btn-text btn-small')
+        : `<form class="console-inline-form" method="post" action="${base}/${row.id}/reset"><input name="birthday" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="생년월일 6자리" aria-label="${escape(row.name)} 생년월일 6자리" required><button type="submit" class="btn btn-text btn-small">비밀번호 재설정</button></form>`}
         <a class="btn btn-text btn-small" href="${base}/${row.id}/remove">해지</a></div></li>`);
   if (club.pending) {
     rows.unshift(`<li><span><strong>${escape(club.pending)}</strong><small>기존 계정 · 처음 로그인하면 이 목록으로 옮겨져요</small></span></li>`);
@@ -297,7 +299,8 @@ function clubPanel(club, today) {
         ${organizerRows(club)}
         <form class="form console-inline-form" method="post" action="/console/clubs/${escape(club.slug)}/organizers">
           <label class="form-field"><span>운영진 추가</span><input name="organizer" type="text" maxlength="60" autocomplete="off" placeholder="성함" required></label>
-          <button type="submit" class="btn btn-secondary">임시 번호 발급</button>
+          <label class="form-field"><span>생년월일 6자리</span><input name="birthday" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required></label>
+          <button type="submit" class="btn btn-secondary">추가</button>
         </form>
         <div class="console-club-status">${suspended
           ? postButton(status, '다시 열기', 'btn-secondary btn-small', '<input type="hidden" name="status" value="active">')
@@ -350,7 +353,7 @@ function newClubForm(form = new URLSearchParams(), error = '') {
   const value = name => escape(form.get(name) ?? '');
   const input = (name, label, attrs, help = '', wide = false) => `<label class="form-field${wide ? ' form-field-full' : ''}"><span>${label}</span><input name="${name}" type="text" value="${value(name)}" ${attrs}>${help ? `<small class="form-note">${help}</small>` : ''}</label>`;
   return `<main id="main-content" class="console-page" tabindex="-1">
-    ${pageHead('새 모임', '만들면 배포 없이 바로 주소가 열리고, 첫 운영진의 임시 번호가 한 번 보여요.')}
+    ${pageHead('새 모임', '만들면 배포 없이 바로 주소가 열려요. 첫 운영진은 생년월일 6자리로 처음 로그인해요.')}
     <section class="panel"><div class="panel-body">
       <form class="form" method="post" action="/console/clubs">
         ${error ? `<p class="inline-error" role="alert">${escape(error)}</p>` : ''}
@@ -360,7 +363,8 @@ function newClubForm(form = new URLSearchParams(), error = '') {
           ${input('subtitle', '부제 (선택)', 'maxlength="60"')}
           ${input('schedule', '모임 요일 (선택)', 'maxlength="20"')}
           ${input('place', '기본 장소 (선택)', 'maxlength="60"')}
-          ${input('organizer', '첫 운영진 성함', 'required maxlength="60" autocomplete="off"', '이 이름과 임시 번호로 운영 화면에 처음 들어가요.', true)}
+          ${input('organizer', '첫 운영진 성함', 'required maxlength="60" autocomplete="off"')}
+          ${input('birthday', '첫 운영진 생년월일 6자리', 'required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"')}
         </div>
         <div class="form-actions"><a class="btn btn-secondary" href="/console/">취소</a><button type="submit" class="btn btn-primary">모임 만들기</button></div>
       </form>
@@ -368,19 +372,18 @@ function newClubForm(form = new URLSearchParams(), error = '') {
   </main>`;
 }
 
-function issuedPage(url, { title, club, organizer, pin }) {
-  const admin = `${url.origin}/clubs/${club.slug}/admin/`;
-  const message = `[콕콕콕!] ${club.name} 운영진 로그인\n주소: ${admin}\n성함: ${organizer}\n임시 번호: ${pin}\n처음 로그인하면 나만 아는 번호 6자리로 바꿔 주세요.`;
+// After 모임 만들기, 운영진 추가 or 비밀번호 재설정: the organiser signs in with their name and birthday (no random number to
+// pass on, 사용자 결정 2026-11-29), then chooses their own number.
+function issuedPage(url, { title, club, organizer }) {
+  const admin = `${url.origin}/clubs/${club.slug}/`;
+  const message = `[콕콕콕!] ${club.name} 운영진 로그인\n주소: ${admin}\n성함: ${organizer}\n처음 번호: 생년월일 6자리\n처음 로그인하면 나만 아는 번호 6자리로 바꿔 주세요.`;
   return `<main id="main-content" class="console-page" tabindex="-1">
-    ${pageHead(title, '임시 번호는 이 화면에서만 보여요. 닫기 전에 운영진에게 개인 메시지로 보내 주세요.')}
+    ${pageHead(title, `${escape(organizer)}님은 생년월일 6자리로 로그인해요.`)}
     <section class="panel" aria-labelledby="issued-title">
       <header class="panel-head"><div><h2 id="issued-title">${escape(club.name)}</h2>
-        <p><a href="/clubs/${escape(club.slug)}/admin/">/clubs/${escape(club.slug)}/admin/</a></p></div></header>
+        <p><a href="/clubs/${escape(club.slug)}/">/clubs/${escape(club.slug)}/</a></p></div></header>
       <div class="panel-body">
-        <dl class="summary-grid console-issued"><div class="summary-item"><dt>운영진</dt><dd>${escape(organizer)}</dd></div>
-          <div class="summary-item"><dt>임시 번호</dt><dd>${pin}</dd></div></dl>
         <label class="form-field form-field-full"><span>보낼 문구</span><textarea class="copy-text" rows="5" readonly>${escape(message)}</textarea></label>
-        <p class="form-note">받은 사람이 이 번호로 처음 로그인하면 운영 화면보다 먼저 번호 바꾸기가 열려요.</p>
         <div class="form-actions"><a class="btn btn-primary" href="/console/#club-${escape(club.slug)}">모임 목록으로</a></div>
       </div>
     </section>
@@ -488,7 +491,7 @@ export async function consolePage(request, env, url, legacy) {
     const [, slug, kind, organizerId, verb] = action;
     if (kind === 'status') await setStatus(env, slug, form);
     else if (!organizerId) return { status: 201, html: page(style, issuedPage(url, await addOrganizer(env, legacy, slug, form)), true) };
-    else if (verb === 'reset') return { status: 200, html: page(style, issuedPage(url, await resetOrganizer(env, legacy, slug, organizerId)), true) };
+    else if (verb === 'reset') return { status: 200, html: page(style, issuedPage(url, await resetOrganizer(env, legacy, slug, organizerId, form)), true) };
     else await removeOrganizer(env, legacy, slug, organizerId);
     return { status: 303, location: new URL(`/console/#club-${slug}`, url.origin).href };
   } catch (error) {

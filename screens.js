@@ -6,7 +6,7 @@
   function makeView(helpers) {
     const { escape: e, icon, dateLabel, today, counts, attendanceCounts, stats, deadlinePassed, settlement, qualification,
       flowEvents, flowFacts, finishedEvents, pinMark, kindPrefix, kindLabels, defaultTab, calendar, calendarOpen, calendarToggle, selectedCalendarDate, eventDone } = helpers;
-    const { genderChoices, genderField, gradeChoices, memberFacts, memberNameTag } = window.clubMemberLabel;
+    const { genderChoices, gradeChoices, memberFacts, memberNameTag } = window.clubMemberLabel;
 
     function action(text, name, id, options = {}) {
       const { tone = 'secondary', symbol, extra = '' } = options;
@@ -397,7 +397,7 @@
     }
 
     // A member's own page (#members/:id) or 회원 추가 (#members/new), as the live memberScreen: back to 회원 관리, the form
-    // with 역할 and 상태 as dropdowns, 저장 and 비밀번호 재설정 in one row.
+    // with 역할 and 상태 as dropdowns, 저장 and 비밀번호 초기화 in one row.
     function memberPage(id, state) {
       const found = state.members.find(member => member.id === id);
       const member = found || {role: '회원', status: 'active'};
@@ -408,14 +408,16 @@
         + field('역할', `<select name="role">${['회원', '운영진'].map(role => option(role, role, member.role)).join('')}</select>`)
         + field('상태', `<select name="status">${option('active', '활동 중', member.status)}${option('inactive', '활동 중지', member.status)}</select>`)
         + field('가입일', input('joined', member.joined || today, 'type="date" required'), true)
-        + field('성별', `<select name="gender">${genderField(member.gender ?? '')
-          .map(([value, label]) => option(value, label, member.gender ?? '')).join('')}</select>`)
+        // 성별: 남성 and 여성 buttons only (the live genderPick).
+        + `<fieldset class="form-field gender-pick"><legend>성별</legend><div>${genderChoices().map(([value, label]) =>
+          `<label><input type="radio" name="gender" value="${value}"${member.gender === value ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`
         + field('급수', `<select name="grade">${gradeChoices().map(([value, label]) => option(value, label, member.grade ?? '')).join('')}</select>`)
         + field('소속', input('affiliation', member.affiliation ?? '', 'maxlength="40" autocomplete="off"'))
-        + field('출생연도', input('birthYear', member.birthYear ?? '', 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"'))
+        // 생년월일 6자리 in place of 출생연도: the age comes from it, and 비밀번호 초기화 goes back to it.
+        + field('생년월일 6자리', input('birthday', member.birthday ?? '', 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"'))
         + field('메모 (운영진만 볼 수 있어요)', `<textarea name="notes" rows="3" maxlength="500">${e(member.notes || '')}</textarea>`, true)
-        // 비밀번호 재설정 beside 저장, as the live passwordAction.
-        + `</div><div class="form-actions"><button class="btn btn-primary" type="submit">저장</button>${found ? `<button class="btn btn-secondary" type="button" data-action="reset-member" data-id="${e(found.id)}" aria-label="${e(found.name)} 비밀번호 재설정"${found.status === 'active' ? '' : ' disabled'}>비밀번호 재설정</button>` : ''}</div></form>`;
+        // 비밀번호 초기화 beside 저장, as the live passwordAction.
+        + `</div><div class="form-actions"><button class="btn btn-primary" type="submit">저장</button>${found ? `<button class="btn btn-secondary" type="button" data-action="reset-member" data-id="${e(found.id)}" aria-label="${e(found.name)} 비밀번호 초기화"${found.status === 'active' ? '' : ' disabled'}>비밀번호 초기화</button>` : ''}</div></form>`;
     }
 
     function noticeDialog(dialog, state) {
@@ -502,8 +504,8 @@
     function resetDialog(dialog, state) {
       const member = state.members.find(item => item.id === dialog.id);
       if (!member || member.status !== 'active') return '';
-      return confirm('비밀번호 재설정', `<p>${e(member.name)}님의 비밀번호를 생년월일로 되돌려요. 지금 로그인은 모두 끊겨요.</p>`,
-        action('되돌리기', 'confirm-reset-member', member.id, { tone: 'primary' }));
+      return confirm('비밀번호 초기화', `<p>${e(member.name)}님의 비밀번호를 생년월일 6자리로 초기화해요.</p>`,
+        action('초기화', 'confirm-reset-member', member.id, { tone: 'primary' }));
     }
 
     function cancelDialog(dialog, state) {
@@ -529,7 +531,7 @@
         const active = member.status === 'active';
         buttons.push(action('회원 정보', 'open-member', member.id),
           action(member.role === '운영진' ? '운영 권한 끄기' : '운영 권한 켜기', 'toggle-member-role', member.id));
-        if (active) buttons.push(action('비밀번호 재설정', 'reset-member', member.id));
+        if (active) buttons.push(action('비밀번호 초기화', 'reset-member', member.id));
         buttons.push(action(active ? '활동 중지' : '활동으로 되돌리기', 'toggle-member-active', member.id, {tone: 'text'}));
         return confirm(e(member.name), `<div class="menu-actions action-menu">${buttons.join('')}</div>`, '');
       }

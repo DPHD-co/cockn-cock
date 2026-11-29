@@ -647,7 +647,7 @@
     if (action === 'confirm-reset-member') {
       const found = state.members.find(item => item.id === id);
       modal.close();
-      return showToast(`${found?.name ?? '회원'}님의 비밀번호를 생년월일로 되돌렸어요.`);
+      return showToast(`${found?.name ?? '회원'}님의 비밀번호를 초기화했어요.`);
     }
     if (action === 'open-menu') openMobileMenu(control);
     if (action === 'close-menu') closeMobileMenu();
@@ -911,7 +911,7 @@
       const isNew = !id;
       const member = state.members.find(item => item.id === id) || {id:idFor('member'),joined:today};
       if (isNew) state.members.push(member);
-      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender') || (member.gender ?? ''),grade:value('grade'),affiliation:value('affiliation'),birthYear:Number(value('birthYear')) || null,notes:value('notes')});
+      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender') || (member.gender ?? ''),grade:value('grade'),affiliation:value('affiliation'),birthday:value('birthday'),birthYear:/^\d{6}$/.test(value('birthday')) ? (Number(value('birthday').slice(0, 2)) + (Number(value('birthday').slice(0, 2)) > 16 ? 1900 : 2000)) : (member.birthYear ?? null),notes:value('notes')});
       if (member.status === 'inactive') {
         for (const event of state.events) {
           if (event.capacity && event.date >= today && !event.finalized && event.votes[member.id] && event.votes[member.id] !== 'no') {
