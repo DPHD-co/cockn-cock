@@ -638,6 +638,15 @@
         .then(result => notifyCopy(result, `${status} 안내와 가상 체험 링크를 복사했어요.`));
       return;
     }
+    // 다시 투표하기 on the member vote screen, as the live one (worker/public/app.mjs revote).
+    if (action === 'revote') {
+      const form = app.querySelector('.vote-form');
+      if (!form) return;
+      form.dataset.mode = 'edit';
+      form.querySelector('.vote-lock').disabled = false;
+      (form.querySelector('.vote-lock input:checked') ?? form.querySelector('.vote-lock input')).focus({preventScroll:true});
+      return;
+    }
     if (action === 'copy-share') {
       const href = modal.querySelector('#share-link').value;
       const message = control.hasAttribute('data-published-link')
