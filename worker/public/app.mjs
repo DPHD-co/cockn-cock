@@ -1173,6 +1173,24 @@ async function doAction(action, itemId, tab) {
       break;
     // 비밀번호 재설정 (사용자 결정 2026-11-29): back to the member's stored birthday; without one, the digits are asked here
     // once (and kept). Every sign-in ends; votes and attendance stay.
+    // 회원 삭제: asked once more, with what goes with it and the way to keep it (활동 중지).
+    case 'delete-member': {
+      const member = state.memberDetail;
+      if (!member || member.id !== itemId) return showSaved('회원 명단이 바뀌어 새로 불러왔어요.');
+      openDialog('회원 삭제', `<p>${esc(member.name)}님과 투표·출석·줄서기 인정 기록이 모두 지워지고 되돌릴 수 없어요. 기록을 남기려면 활동 중지로 두세요.</p>`
+        + button('삭제', 'confirm-delete-member', { id: itemId }));
+      break;
+    }
+    case 'confirm-delete-member': {
+      const { deleted } = await request(`/api/admin/members/${id(itemId)}/delete`, 'POST', {});
+      dialogOpener = null;
+      closeDialog({ instant: true });
+      state.memberFilter = { ...emptyMemberFilter };
+      await goTo('members');
+      showMessage(`${deleted.name}님을 삭제했어요.`);
+      main.querySelector('[data-filter="members"]')?.focus({ preventScroll: true });
+      break;
+    }
     case 'reset-member': {
       const { member } = await request(`/api/admin/members/${id(itemId)}`);
       openDialog('비밀번호 초기화', member.birthday
@@ -1368,7 +1386,7 @@ async function doSubmit(kind, itemId, data, form) {
     case 'member': {
       // A changed member stays in sight: the 걸러 보기 goes back to 전체, so their row (and focus on it) is not hidden.
       state.memberFilter = { ...emptyMemberFilter };
-      const profile = { name: read(data, 'name'), gender: read(data, 'gender'), grade: read(data, 'grade'), affiliation: read(data, 'affiliation'), memo: read(data, 'memo') };
+      const profile = { name: read(data, 'name'), gender: read(data, 'gender'), grade: read(data, 'grade'), affiliation: read(data, 'affiliation'), phone: read(data, 'phone'), memo: read(data, 'memo') };
       if (itemId) {
         const original = {
           name: form.elements.namedItem('name').defaultValue.trim(),
@@ -1376,6 +1394,7 @@ async function doSubmit(kind, itemId, data, form) {
           gender: form.querySelector('input[name="gender"][checked]')?.value ?? '',
           grade: form.querySelector('select[name="grade"] option[selected]')?.value ?? '',
           affiliation: form.elements.namedItem('affiliation').defaultValue.trim(),
+          phone: form.elements.namedItem('phone').defaultValue.trim(),
           birthday: form.elements.namedItem('birthday').defaultValue.trim(),
           memo: form.elements.namedItem('memo').defaultValue.trim(),
         };

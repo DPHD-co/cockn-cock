@@ -708,7 +708,7 @@ export function adminShell(section, contents, club, user, hasEvent = false) {
         <button type="button" class="icon-button topbar-menu" data-action="admin-menu" aria-label="메뉴 열기" aria-haspopup="dialog" aria-controls="dialog">${menuIcon}</button>
       </div></header>
       ${schedule ? `<div class="topbar-sub">
-        ${eventDetail ? button(`${icon('arrow-left', 18)} 뒤로`, 'event-list', { css: 'text schedule-back' }) : `<span class="sr-only">${title}</span>`}
+        ${eventDetail ? '<button type="button" class="member-back" data-action="event-list">일정</button>' : `<span class="sr-only">${title}</span>`}
         ${hasEvent ? '' : button(`${icon('plus', 16)} 새 일정`, 'new-event', { css: 'text' })}
       </div>` : ''}
       <main class="main-content admin-content" id="main-content" tabindex="-1">${contents}</main>
@@ -1310,6 +1310,7 @@ function memberForm(member = null, me = null) {
   });
   return form('member', `<div class="form-grid">${field('이름', 'name', member?.name, { wide: true, attrs: 'maxlength="60" required' })}
     ${birthday}
+    ${field('전화번호', 'phone', member?.phone ?? '', { type: 'tel', wide: true, attrs: 'inputmode="tel" maxlength="20" autocomplete="off" placeholder="010-1234-5678"' })}
     ${genderPick(member?.gender ?? '')}
     ${select('급수', 'grade', gradeChoices(), member?.grade ?? '')}
     ${field('소속', 'affiliation', member?.affiliation ?? '', { attrs: 'maxlength="40" autocomplete="off"' })}
@@ -1339,7 +1340,15 @@ export function memberScreen(member, organizer, me) {
   const title = member ? member.name : '회원 추가';
   return `<div class="plain-page member-page-detail"><a class="member-back" href="#members">회원 관리</a>
     <h1 tabindex="-1" class="member-page-title">${esc(title)}</h1>
-    ${memberForm(member, me)}${member ? organizerAccess(member, organizer, me) : ''}</div>`;
+    ${memberForm(member, me)}${member ? organizerAccess(member, organizer, me) + memberDelete(member, organizer, me) : ''}</div>`;
+}
+
+// 회원 삭제 (사용자 요청 2026-11-29), apart from 활동 중지: last on the page, quiet, asked again before anything goes
+// (app.mjs delete-member). Not on one's own page, and not while the 운영 권한 is on (worker/api.mjs deleteMember).
+function memberDelete(member, organizer, me) {
+  if (member.id === me || organizer) return '';
+  return `<section class="member-access" aria-labelledby="member-delete-title"><h3 id="member-delete-title">회원 삭제</h3>
+    ${button('회원 삭제', 'delete-member', { id: member.id, css: 'secondary small', label: `${member.name} 회원 삭제` })}</section>`;
 }
 
 export function noticeForm(notice = null) {

@@ -9,7 +9,7 @@ const identifier = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 const publicPath = new RegExp(`^/api/public/(vote|notice)/(${identifier})$`);
 const votePath = new RegExp(`^/api/votes/(${identifier})$`);
 const rosterPath = new RegExp(`^/api/roster/(${identifier})$`);
-const memberPath = new RegExp(`^/api/admin/members/(${identifier})(/reset)?$`);
+const memberPath = new RegExp(`^/api/admin/members/(${identifier})(/reset|/delete)?$`);
 const organizerPath = new RegExp(`^/api/admin/organizers/(${identifier})(/reset)?$`);
 const eventPath = new RegExp(`^/api/admin/events/(${identifier})(?:/(attendance|votes|guests|guest-records|settlement)(?:/(${identifier}))?)?$`);
 const noticePath = new RegExp(`^/api/admin/notices/(${identifier})$`);
@@ -225,10 +225,42 @@ function serializeMember(row) {
 }
 
 async function memberProfile(db, club, id) {
-  const row = await sql(db, 'SELECT id, name, active, gender, memo, grade, birth_year, birthday, affiliation FROM members WHERE id = ? AND club_id = ?', id, club).first();
+  const row = await sql(db, 'SELECT id, name, active, gender, memo, grade, birth_year, birthday, affiliation, phone FROM members WHERE id = ? AND club_id = ?', id, club).first();
   if (!row) missing();
-  // The six birthday digits are for organisers only (this is an /api/admin route): the reset puts a member back on them.
-  return { member: { ...serializeMember(row), gender: row.gender, memo: row.memo, grade: row.grade, birthYear: row.birth_year, birthday: row.birthday ?? '', affiliation: row.affiliation } };
+  // The six birthday digits and the phone number are for organisers only (this is an /api/admin route): the reset puts
+  // a member back on the birthday, and the phone is how organisers reach them.
+  return { member: { ...serializeMember(row), gender: row.gender, memo: row.memo, grade: row.grade, birthYear: row.birth_year, birthday: row.birthday ?? '', affiliation: row.affiliation, phone: row.phone } };
+}
+
+// 회원 삭제 (사용자 요청 2026-11-29), apart from 활동 중지: the member and everything kept under them — their place on
+// each event's roster with its 투표 and 출석, their 콕 수령 marks and their sign-ins — are gone, and 반기 집계 counts no
+// longer include them. 활동 중지 is the way to keep the records. Not one's own account, and not someone with the 운영
+// 권한 (turn it off first, so a club is never left without its organisers by a slip). No undo.
+async function deleteMember(db, club, id, user) {
+  const row = await sql(db, 'SELECT id, name, organizer FROM members WHERE id = ? AND club_id = ?', id, club).first();
+  if (!row) missing();
+  if (row.id === user.id) throw new ApiError(409, '내 계정은 지울 수 없어요.');
+  if (row.organizer) throw new ApiError(409, '운영 권한을 먼저 끈 뒤에 지울 수 있어요.');
+  await db.batch([
+    sql(db, 'DELETE FROM votes WHERE member_id = ?', id),
+    sql(db, 'DELETE FROM attendance WHERE member_id = ?', id),
+    sql(db, 'DELETE FROM roster WHERE member_id = ?', id),
+    sql(db, 'DELETE FROM rewards WHERE member_id = ?', id),
+    sql(db, 'DELETE FROM sessions WHERE member_id = ?', id),
+    sql(db, 'DELETE FROM members WHERE id = ? AND club_id = ?', id, club)
+  ]);
+  return { deleted: { id: row.id, name: row.name } };
+}
+
+// 전화번호 (migrations/0019): typed any way (010 1234 5678, 01012345678, +82 10-1234-5678), kept as digits with dashes;
+// '' clears it. Korean numbers only: 9 to 11 digits starting with 0.
+function memberPhone(value) {
+  if (value === '' || value === null) return '';
+  // +82 10… is 010…; the area code is 2 digits for 02 (서울), 4 for 050x (안심번호), 3 otherwise.
+  const digits = String(value).replace(/[\s.()-]/g, '').replace(/^\+82(?=[1-9])/, '0').replace(/^\+820/, '0');
+  if (!/^0\d{8,10}$/.test(digits)) bad('전화번호를 숫자로 확인해 주세요. 예: 010-1234-5678');
+  const head = digits.startsWith('02') ? 2 : /^050\d/.test(digits) ? 4 : 3;
+  return [digits.slice(0, head), digits.slice(head, -4), digits.slice(-4)].join('-');
 }
 
 // 급수 and 출생연도 (migrations/0015): '' clears either.
@@ -571,6 +603,7 @@ async function addMember(env, body) {
   const memo = body.memo === undefined ? '' : text(body.memo, '회원 메모', 500, true);
   const grade = body.grade === undefined ? '' : memberGrade(body.grade);
   const affiliation = body.affiliation === undefined ? '' : text(body.affiliation, '소속', 40, true);
+  const phone = body.phone === undefined ? '' : memberPhone(body.phone);
   const candidates = await membersNamed(env, name);
   // Organisers are members too, so this also keeps a new member from an organiser's login (ROLES.md).
   if ((await matchingCredentials(env, candidates, birthday, true)).length) {
@@ -580,14 +613,14 @@ async function addMember(env, body) {
   const id = crypto.randomUUID();
   const [insert] = await db.batch([
     sql(db, `
-      INSERT INTO members (id, club_id, name, credential_salt, credential_hash, credential_version, gender, memo, grade, birth_year, birthday, affiliation)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      INSERT INTO members (id, club_id, name, credential_salt, credential_hash, credential_version, gender, memo, grade, birth_year, birthday, affiliation, phone)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       WHERE NOT EXISTS (
         SELECT 1 FROM members WHERE club_id = ? AND ${sameName('name')} IN (?, ?)
           AND credential_version NOT IN (SELECT value FROM json_each(?))
       )
     `, id, club, name, salt, hash, version, gender, memo, grade,
-    /^\d{4}-?\d{2}-?\d{2}$/.test(body.birthday) ? Number(body.birthday.slice(0, 4)) : birthYearOf(birthday), birthday, affiliation, club, spaceless(name), spaceless(name.normalize('NFD')),
+    /^\d{4}-?\d{2}-?\d{2}$/.test(body.birthday) ? Number(body.birthday.slice(0, 4)) : birthYearOf(birthday), birthday, affiliation, phone, club, spaceless(name), spaceless(name.normalize('NFD')),
     JSON.stringify(candidates.map(row => row.credential_version))),
     rosterOpenEvents(db, club, id)
   ]);
@@ -603,6 +636,7 @@ async function updateMember(env, id, body) {
   const memo = body.memo === undefined ? null : text(body.memo, '회원 메모', 500, true);
   const grade = body.grade === undefined ? null : memberGrade(body.grade);
   const affiliation = body.affiliation === undefined ? null : text(body.affiliation, '소속', 40, true);
+  const phone = body.phone === undefined ? null : memberPhone(body.phone);
   const birthYear = body.birthYear === undefined ? undefined : memberBirthYear(body.birthYear);
   // The six birthday digits an organiser keeps on the member's page for 비밀번호 재설정 ('' clears them). They change only
   // what a reset uses, never the member's current number.
@@ -611,10 +645,10 @@ async function updateMember(env, id, body) {
   // is refused at sign-in instead (auth.mjs login).
   const statements = [sql(db, `
     UPDATE members SET name = COALESCE(?,name), active = COALESCE(?,active),
-      gender = COALESCE(?,gender), memo = COALESCE(?,memo), grade = COALESCE(?,grade), affiliation = COALESCE(?,affiliation),
+      gender = COALESCE(?,gender), memo = COALESCE(?,memo), grade = COALESCE(?,grade), affiliation = COALESCE(?,affiliation), phone = COALESCE(?,phone),
       birth_year = CASE WHEN ? THEN ? WHEN ? THEN ? ELSE birth_year END,
       birthday = CASE WHEN ? THEN ? ELSE birthday END WHERE id = ? AND club_id = ?
-  `, name, active, gender, memo, grade, affiliation, +Boolean(birthday), birthday ? birthYearOf(birthday) : null,
+  `, name, active, gender, memo, grade, affiliation, phone, +Boolean(birthday), birthday ? birthYearOf(birthday) : null,
   +(birthYear !== undefined), birthYear ?? null, +(birthday !== undefined), birthday ?? null, id, club)];
   if (active === 0) statements.push(sql(db, `
     DELETE FROM sessions WHERE member_id = ?
@@ -1227,11 +1261,16 @@ async function routeAdmin(db, env, url, method, body, user) {
       const result = await updateMember(env, member[1], body);
       const change = [body.name !== undefined && '이름', body.active !== undefined && (body.active ? '다시 활동' : '활동 중지'),
         body.gender !== undefined && '성별', body.memo !== undefined && '메모', body.grade !== undefined && '급수',
-        body.birthYear !== undefined && '출생연도', body.birthday !== undefined && '생년월일', body.affiliation !== undefined && '소속'].filter(Boolean);
+        body.birthYear !== undefined && '출생연도', body.birthday !== undefined && '생년월일', body.affiliation !== undefined && '소속', body.phone !== undefined && '전화번호'].filter(Boolean);
       await record('member.update', member[1], () => `${result.member.name}${change.length ? ' · ' + change.join(', ') : ''}`);
       return json(result);
     }
-    if (method === 'POST' && member[2]) {
+    if (method === 'POST' && member[2] === '/delete') {
+      const result = await deleteMember(db, club, member[1], user);
+      await record('member.delete', member[1], () => result.deleted.name);
+      return json(result);
+    }
+    if (method === 'POST' && member[2] === '/reset') {
       // One's own number changes with 번호 바꾸기, never by a reset (2026-11-29: a self-reset locked the only organiser out).
       if (member[1] === user.id) throw new ApiError(409, '내 계정은 메뉴의 번호 바꾸기를 써 주세요.');
       const result = await resetMember(env, member[1], body);

@@ -1293,3 +1293,71 @@ test('회원 명단: signed-in members see active members with no memo or creden
   await member.request('/api/roster/' + resting.id, {expect:404});
   await member.request('/api/roster', {method:'POST', body:{}, expect:405});
 });
+
+test('전화번호: organisers keep a member\'s phone as digits with dashes, and no list shows it', async t => {
+  const { client } = setup(t);
+  const admin = client();
+  await admin.adminLogin();
+  const { member } = await admin.request('/api/admin/members', {
+    method:'POST', expect:201, body:{name:'전화 회원 가', birthday:'19880517', phone:'010 1234 5678'}
+  });
+  const profile = () => admin.request('/api/admin/members/' + member.id).then(result => result.member.phone);
+  assert.equal(await profile(), '010-1234-5678', 'kept the same way whatever way it was typed');
+  await admin.request('/api/admin/members/' + member.id, {method:'PATCH', body:{phone:'01098765432'}});
+  assert.equal(await profile(), '010-9876-5432');
+  await admin.request('/api/admin/members/' + member.id, {method:'PATCH', body:{phone:'+82 10-2222-3333'}});
+  assert.equal(await profile(), '010-2222-3333', 'a +82 number is the same 010 number');
+  await admin.request('/api/admin/members/' + member.id, {method:'PATCH', body:{phone:'0505-123-4567'}});
+  assert.equal(await profile(), '0505-123-4567', 'a 050x number keeps its four-digit head');
+  await admin.request('/api/admin/members/' + member.id, {method:'PATCH', body:{phone:'02-123-4567'}});
+  assert.equal(await profile(), '02-123-4567');
+  await admin.request('/api/admin/members/' + member.id, {method:'PATCH', body:{phone:'전화 없음'}, expect:400});
+  await admin.request('/api/admin/members/' + member.id, {method:'PATCH', body:{phone:'010-12'}, expect:400});
+  await admin.request('/api/admin/members', {method:'POST', body:{name:'전화 회원 나', birthday:'19770210', phone:'12345'}, expect:400});
+  await admin.request('/api/admin/members/' + member.id, {method:'PATCH', body:{name:'전화 회원 가 수정'}});
+  assert.equal(await profile(), '02-123-4567', 'a save without the field leaves it');
+
+  // Only on the member's own page for organisers: not the 회원 관리 list, not the members' 회원 탭.
+  const listing = await admin.request('/api/admin');
+  assert.ok(!JSON.stringify(listing.members).includes('123-4567'));
+  const reader = client('203.0.113.42');
+  await reader.login('전화 회원 가 수정', '19880517');
+  assert.ok(!JSON.stringify(await reader.request('/api/roster')).includes('123-4567'));
+  assert.ok(!JSON.stringify(await reader.request('/api/roster/' + member.id)).includes('123-4567'));
+
+  await admin.request('/api/admin/members/' + member.id, {method:'PATCH', body:{phone:''}});
+  assert.equal(await profile(), '', 'empty clears it');
+});
+
+test('회원 삭제: organisers remove a member with their records, never themselves or someone with the 운영 권한', async t => {
+  const { client } = setup(t);
+  const admin = client();
+  await admin.adminLogin();
+  const { member: gone } = await admin.request('/api/admin/members', {method:'POST', expect:201, body:{name:'삭제 회원 가', birthday:'19880517'}});
+  const { member: stays } = await admin.request('/api/admin/members', {method:'POST', expect:201, body:{name:'삭제 회원 나', birthday:'19770210'}});
+  const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const {event: done} = await pastEvent(admin, {...futureEvent(), title:'가상 삭제 전 운동', date:today, time:'00:00', endTime:'00:30', deadline:today + 'T00:00', open:false});
+  const attendance = '/api/admin/events/' + done.id + '/attendance/';
+  await admin.request(attendance + gone.id, {method:'PUT', body:{present:true, recognition:'direct'}});
+  await admin.request(attendance + stays.id, {method:'PUT', body:{present:true, recognition:'direct'}});
+  await admin.request('/api/admin/events/' + done.id + '/settlement', {method:'PUT', body:{priorSingles:0, priorTubes:0, remainingSingles:0, courtDonation:0, confirmed:true}});
+  const signedIn = client('203.0.113.43');
+  await signedIn.login('삭제 회원 가', '19880517');
+
+  const organizerId = (await admin.request('/api/admin')).organizers[0].id;
+  assert.match((await admin.request('/api/admin/members/' + organizerId + '/delete', {method:'POST', body:{}, expect:409})).error, /내 계정/);
+  await admin.request('/api/admin/organizers/' + stays.id, {method:'PATCH', body:{active:true}});
+  assert.match((await admin.request('/api/admin/members/' + stays.id + '/delete', {method:'POST', body:{}, expect:409})).error, /운영 권한/);
+  await admin.request('/api/admin/organizers/' + stays.id, {method:'PATCH', body:{active:false}});
+
+  assert.deepEqual((await admin.request('/api/admin/members/' + gone.id + '/delete', {method:'POST', body:{}})).deleted, {id:gone.id, name:'삭제 회원 가'});
+  await admin.request('/api/admin/members/' + gone.id, {expect:404});
+  assert.ok(!(await admin.request('/api/admin')).members.some(row => row.id === gone.id));
+  const detail = await admin.request('/api/admin/events/' + done.id);
+  assert.ok(!JSON.stringify(detail).includes(gone.id), 'gone from the event\'s roster and 출석');
+  const report = await admin.request(`/api/admin/progress?year=${today.slice(0, 4)}&half=${Number(today.slice(5, 7)) <= 6 ? 1 : 2}`);
+  assert.ok(!report.members.some(row => row.id === gone.id));
+  assert.equal(report.members.find(row => row.id === stays.id).periods.reduce((sum, count) => sum + count, 0), 1, 'the others keep theirs');
+  await signedIn.request('/api/roster', {expect:401});
+  await admin.request('/api/admin/members/' + gone.id + '/delete', {method:'POST', body:{}, expect:404});
+});
