@@ -442,7 +442,7 @@
       escape(`${dateLabel(event.date)} · 출석 ${present}명 · 게스트 ${arrived}명 · 응답 후 불참 ${skipped}명`))], '');
   }
 
-  // A step inside an open dialog (비밀번호 재설정 → 확인 → 접속 안내, or a 더보기 menu → 공지 초안) took the pressed button
+  // A step inside an open dialog (a row menu → 비밀번호 재설정, or a 더보기 menu → 공지 초안) took the pressed button
   // away: focus starts again at ×.
   function showModal() {
     if (!modal.open) return modal.showModal();
@@ -638,13 +638,11 @@
     // On the member's page (no dialog behind it) focus comes back to the pressed 비밀번호 재설정.
     // From a row's menu, focus returns to the row (trigger), not to the menu button the dialog replaces.
     if (action === 'reset-member') return openDialog('reset', id, trigger);
+    // 비밀번호 재설정 goes back to the member's birthday (the live resetMember); the 가상 체험 changes nobody's number.
     if (action === 'confirm-reset-member') {
-      const temporary = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
-      return openDialog('credential', id, dialogTrigger, temporary);
-    }
-    if (action === 'copy-invitation') {
-      copy(modal.querySelector('.copy-text').value).then(result => notifyCopy(result, '접속 안내를 복사했어요.'));
-      return;
+      const found = state.members.find(item => item.id === id);
+      modal.close();
+      return showToast(`${found?.name ?? '회원'}님의 비밀번호를 생년월일로 되돌렸어요.`);
     }
     if (action === 'open-menu') openMobileMenu(control);
     if (action === 'close-menu') closeMobileMenu();

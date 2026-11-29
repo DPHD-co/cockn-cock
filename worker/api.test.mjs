@@ -201,14 +201,19 @@ test('birthday sign-in opens the vote and PIN or reset rotates the member creden
   // An organiser cannot reset their own number (it would lock them out); 번호 바꾸기 is the way.
   const me = (await admin.request('/api/session')).user;
   await admin.request('/api/admin/members/' + me.id + '/reset', {method:'POST', body:{}, expect:409});
+  // 비밀번호 재설정 puts the member back on their stored birthday (사용자 결정 2026-11-29), ends their sign-ins and asks
+  // for their own number again; the organiser sees the stored digits on the member's page.
+  assert.equal((await admin.request('/api/admin/members/' + member.member.id)).member.birthday, '880517');
   const reset = await admin.request('/api/admin/members/' + member.member.id + '/reset', {method:'POST', body:{}});
   await visitor.request('/api/votes/' + event.id, {expect:401});
-  assert.deepEqual(Object.keys(reset), ['name', 'temporaryPin']);
-  assert.equal(reset.name, member.member.name);
-  assert.match(reset.temporaryPin, /^\d{6}$/);
-  assert.notEqual(reset.temporaryPin, '684270');
+  assert.deepEqual(reset, {name: member.member.name});
   await visitor.login(name, '684270', 401);
-  assert.equal((await visitor.login(name, reset.temporaryPin)).user.mustChange, true);
+  assert.equal((await visitor.login(name, '880517')).user.mustChange, true);
+  // A member with no stored birthday (registered before 0017) needs the digits once; they are kept from then on.
+  await DB.prepare('UPDATE members SET birthday = NULL WHERE id = ?').bind(member.member.id).run();
+  await admin.request('/api/admin/members/' + member.member.id + '/reset', {method:'POST', body:{}, expect:409});
+  await admin.request('/api/admin/members/' + member.member.id + '/reset', {method:'POST', body:{birthday:'880517'}});
+  assert.equal((await admin.request('/api/admin/members/' + member.member.id)).member.birthday, '880517');
 });
 
 test('credential limits are tracked before verification for name and source address', async t => {
@@ -261,9 +266,9 @@ test('same-name records use their own credentials and identical matches are deni
   await DB.prepare('UPDATE members SET credential_salt = ?, credential_hash = ? WHERE id = ?')
     .bind(stored.credential_salt, stored.credential_hash, duplicate.id).run();
   await client().login(name, '19870714', 401);
-  const {temporaryPin} = await admin.request('/api/admin/members/' + duplicate.id + '/reset', {method:'POST', body:{}});
+  await admin.request('/api/admin/members/' + duplicate.id + '/reset', {method:'POST', body:{}});
   assert.equal((await client().login(name, '19870714')).user.id, first.id);
-  assert.equal((await client().login(name, temporaryPin)).user.id, duplicate.id);
+  assert.equal((await client().login(name, '19850812')).user.id, duplicate.id);
 });
 
 // 성함 띄어쓰기 (DESIGN.md 6 UX 점검표 18 포스텔의 법칙): spaces inside a name neither stop sign-in nor tell two members
@@ -462,10 +467,9 @@ test('member changes cannot create the same login as the administrator', async t
     method:'POST', expect:409, body:{currentPin:'780925', newPin:env.CLUB_ADMIN_PIN}
   });
   await member.request('/api/admin', {expect:403});
-  const {temporaryPin: reset} = await admin.request('/api/admin/members/' + sameName.id + '/reset', {method:'POST', body:{}});
-  assert.match(reset, /^\d{6}$/);
-  assert.notEqual(reset, env.CLUB_ADMIN_PIN);
-  assert.equal((await member.login(adminId, reset)).user.id, sameName.id);
+  // The reset goes back to the stored birthday, which differs from the organiser's number.
+  await admin.request('/api/admin/members/' + sameName.id + '/reset', {method:'POST', body:{}});
+  assert.equal((await member.login(adminId, '780925')).user.id, sameName.id);
 });
 
 test('an organiser cannot take a same-named member credential, and secrets stop counting once the account moved', async t => {
