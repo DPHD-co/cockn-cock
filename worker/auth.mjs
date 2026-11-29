@@ -124,6 +124,50 @@ function sessionCookie(request, env, token = '', organizer = false) {
   return `${name}=${token}; Path=/; HttpOnly; SameSite=Lax${maxAge}${secure}`;
 }
 
+// 기기 기억 (사용자 결정 2026-11-29): a device that has signed in once carries a signed note of whose it was. It opens
+// nothing by itself — the number is still asked and checked, and each place keeps its own limit — but it frees that
+// person from the budget shared by every place (an organiser's six digits, 20 tries in 15 minutes), so wrong tries from
+// elsewhere lock out the one guessing, not the organiser on their own phone. Signed with the pepper, so it cannot be
+// made for someone else; it names the member only by id. A year, renewed at each sign-in. The signature covers the
+// number's version (credential_version), so a PIN change or a reset by the organisers voids every note at once — a lost
+// phone stops counting as theirs the moment the number is reset (검토 2026-11-29).
+const deviceAge = 365 * 24 * 60 * 60;
+const devicePattern = /^([0-9a-f-]{36})\.(\d{10})\.([0-9a-f]{64})$/;
+
+function deviceCookieName(request, env) {
+  const scope = (env.CLUB_SCOPE ?? 'suncok19') + '-device';
+  return new URL(request.url).protocol === 'https:' ? '__Host-' + scope : scope + '-dev';
+}
+
+async function deviceSignature(env, memberId, version, expiresAt) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(pepper(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, encoder.encode(`device\0${env.CLUB_SCOPE}\0${memberId}\0${version}\0${expiresAt}`));
+  return bytesAsHex(new Uint8Array(mac));
+}
+
+async function deviceCookie(request, env, memberId, version) {
+  const expiresAt = currentSeconds() + deviceAge;
+  const name = deviceCookieName(request, env);
+  const secure = name.startsWith('__Host-') ? '; Secure' : '';
+  return `${name}=${memberId}.${expiresAt}.${await deviceSignature(env, memberId, version, expiresAt)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${deviceAge}${secure}`;
+}
+
+// The member among these rows this device remembers, by id, or null (no note, a broken or expired one, one signed for
+// another club, or one from before that member's number last changed).
+async function rememberedMember(request, env, rows) {
+  const prefix = deviceCookieName(request, env) + '=';
+  for (const part of (request.headers.get('cookie') || '').split(';')) {
+    const value = part.trim();
+    if (!value.startsWith(prefix)) continue;
+    const match = devicePattern.exec(value.slice(prefix.length));
+    if (!match || Number(match[2]) <= currentSeconds()) return null;
+    const row = rows.find(candidate => candidate.id === match[1]);
+    if (!row) return null;
+    return equalDigest(match[3], await deviceSignature(env, row.id, row.credential_version, match[2])) ? row.id : null;
+  }
+  return null;
+}
+
 function cookieToken(request, env) {
   const name = cookieName(request, env) + '=';
   for (const cookie of (request.headers.get('cookie') || '').split(';')) {
@@ -232,7 +276,7 @@ async function startSession(request, env, user, limits, role) {
   }
   const results = await env.DB.batch(statements);
   if (!results[0].meta.changes) throw new ApiError(409, '로그인 정보가 변경됐어요. 다시 로그인해 주세요.');
-  return { user: clientUser(user, role), cookie: sessionCookie(request, env, token, user.organizer) };
+  return { user: clientUser(user, role), cookie: [sessionCookie(request, env, token, user.organizer), await deviceCookie(request, env, user.id, user.version)] };
 }
 
 // 성함 비교 (DESIGN.md 6 UX 점검표 18 포스텔의 법칙): spaces inside a name do not tell two members apart, so "홍 길동"
@@ -305,8 +349,10 @@ export async function login(request, env, body) {
   const named = await membersNamed(env, name, input);
   const candidates = named.filter(row => row.active);
   const legacy = legacyAdmin(env, name, named);
-  if (candidates.some(row => row.organizer) || legacy) {
-    // A six-digit organiser PIN also needs a budget shared across source IPs.
+  // A six-digit organiser PIN also needs a budget shared across source IPs — except on a device this organiser has
+  // signed in on before (기기 기억), so others' wrong tries never lock them out there.
+  const remembered = await rememberedMember(request, env, candidates);
+  if (candidates.some(row => row.organizer && row.id !== remembered) || legacy) {
     const key = await sha256(loginNamespace + '-admin\0' + pepper(env) + '\0' + spaceless(name));
     limits.push({ key, expiresAt: await reserveAttempt(env, key, 20) });
   }
@@ -406,7 +452,8 @@ export async function changePin(request, env, user, body, role = 'member') {
   if (!results[0].meta.changes || !results[2].meta.changes) {
     throw new ApiError(409, '회원 정보가 변경됐어요. 다시 로그인해 주세요.');
   }
-  return { user: clientUser(updated, role), cookie: sessionCookie(request, env, token, updated.organizer) };
+  // The device that changed the number is the one that keeps the 기기 기억 note; every other note is void.
+  return { user: clientUser(updated, role), cookie: [sessionCookie(request, env, token, updated.organizer), await deviceCookie(request, env, user.id, version)] };
 }
 
 export async function makeMemberCredential(env, activationSecret) {
