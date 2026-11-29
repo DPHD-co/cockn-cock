@@ -11,6 +11,8 @@
   const state = model.load();
   const emptyMemberFilter = {staff:false, inactive:false, gender:'', grade:'', age:'', affiliation:''};
   const ui = {memberQuery:'', memberFilter:{...emptyMemberFilter}, statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
+  // 계획된 일정 rows mark their date in the calendar while pointed at (calendar.mjs calendarHints).
+  window.clubCalendar.calendarHints(document);
   // The live menu names (ROLES.md 3단계: worker/public/views.mjs organizerSections) where the demo has the same screen;
   // 반복 설정 is the demo's own (the live club has 모임 규칙 instead).
   const pages = [
@@ -361,15 +363,18 @@
   // 운영 홈 (the live adminHome, DESIGN.md 4): the 지금 할 일 card, then 다른 일정, 최근 공지 and 지난 일정 as rows.
   function renderHome() {
     const flows = flowEvents();
-    const [upcoming] = flows;
+    // The first card is the members' vote card (the live adminHome): organisers vote as members.
+    const card = window.clubShare.homeVoteCard(state, {...helpers, publicReceipts:ui.publicReceipts, ui});
     const last = state.events.filter(event => event.finalized && !event.cancelled).sort((a,b) => b.date.localeCompare(a.date))[0];
     const latest = state.notices.filter(notice => !notice.archived).sort((a,b) => (a.pinnedAt ?? Infinity) - (b.pinnedAt ?? Infinity) || b.date.localeCompare(a.date)).slice(0,3);
     const wrapups = flows.filter(event => flowFacts(event).stage === 'wrapup').length;
     const summary = flows.length ? `진행 중인 일정 ${flows.length}개${wrapups ? ` · 마무리 전 ${wrapups}개` : ''}` : '진행 중인 일정이 없어요.';
-    return `<div class="home-page">${upcoming?.date === today ? '' : window.clubMemberLabel.todayBox(today, state.events.filter(event => event.date === today && !event.cancelled).length, '<a class="btn btn-text today-more" href="#events" data-route="events">일정 더 보기</a>')}
+    // With no event members can see, the 지금 할 일 card of the first 진행 중인 일정 (공개하기, 마무리하기).
+    const pending = card ? null : flows[0];
+    return `<div class="home-page">${(card ?? pending)?.date === today ? '' : window.clubMemberLabel.todayBox(today, state.events.filter(event => event.date === today && !event.cancelled).length, '<a class="btn btn-text today-more" href="#events" data-route="events">일정 더 보기</a>')}
       <header class="list-tools"><h1 class="sr-only">운영 홈</h1><p>${summary}</p><button class="btn btn-secondary btn-small" type="button" data-action="open-event">${icon('plus',17)} 새 일정</button></header>
-      <div id="home-now">${renderNow(upcoming)}</div>
-      <div id="home-flows">${renderFlows(flows, upcoming?.id)}</div>
+      <div id="home-now">${card ? card.html : renderNow(pending)}</div>
+      <div id="home-flows">${renderFlows(flows, (card ?? pending)?.id)}</div>
       ${homeList('최근 공지', 'home-notices-title', latest.map(notice => homeRow(`public-notice/${notice.id}`, `${pinMark(notice)}${escape(notice.title)}`,
         `<time datetime="${escape(notice.date)}">${readPeriod(notice.date)}</time>`)), '아직 등록한 공지가 없어요.', moreLink('notices'))}
       ${renderLast(last)}
@@ -1039,7 +1044,7 @@
       event.lunch[member] = lunch;
       if (type === 'public-vote') ui.publicReceipts[id] = {member,vote,lunch};
       // Answered on the 홈's first card: the card stays with its result until the page changes (the live homeVote).
-      if (type === 'public-vote' && currentRoute.page === 'member') ui.homeCard = id;
+      if (type === 'public-vote' && ['member', 'home'].includes(currentRoute.page)) ui.homeCard = id;
       const waiting = waitingPosition(event, member);
       message = waiting ? `대기 ${waiting}번으로 신청했어요.` : vote === 'early' ? '선발로 응답했어요.' : vote === 'late' ? '후발로 응답했어요.' : '불참을 기록했어요.';
     } else return;

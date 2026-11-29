@@ -354,15 +354,13 @@
         ${window.clubCalendar.calendarPanel(helpers.calendarOpen() ? helpers.calendar(state.events)
           + window.clubCalendar.calendarDayPanel(selected, dayRows, {listClass:'member-records',
             done:state.events.filter(event => event.date === selected).every(helpers.eventDone)}) : '')}
-        <div class="calendar-other-dates">${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div></div></section>`, helpers);
+        <div class="calendar-other-dates">${rows.length ? `<header class="list-tools"><h2 id="calendar-list-title">계획된 일정</h2></header><ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div></div></section>`, helpers);
     }
     if (route.page === 'member-notices') {
       return memberPage(listCard('member-notices', '공지', pinnedFirst(state.notices.filter(item => !item.archived)).map(noticeRow), '게시된 공지가 없어요.', 'h1'), helpers);
     }
     // 회원 홈 (FLOW.md 4·5): the big card, 응답할 투표 n개, 이후 일정 and 공지 with the pinned first.
-    // A vote just answered on the 홈 keeps the first card until the page changes (app.js ui.homeCard).
-    const kept = events.find(event => event.id === helpers.ui?.homeCard);
-    const [next, ...others] = kept ? [kept, ...events.filter(event => event !== kept)] : events;
+    const [next, ...others] = homeOrder(state, helpers);
     const waiting = others.filter(window.clubFlow.awaitingVote);
     const later = others.filter(event => !window.clubFlow.awaitingVote(event));
     const day = helpers.flowNow.day;
@@ -374,5 +372,18 @@
       ${listCard('member-notices', '공지', pinnedFirst(state.notices.filter(item => !item.archived)).map(noticeRow), '게시된 공지가 없어요.')}`, helpers);
   }
 
-  window.clubShare = { renderPublic, renderMember, renderShare, linkFor };
+  // The 홈's events in the member order; a vote just answered on the 홈 keeps the first card until the page changes
+  // (app.js ui.homeCard, the live homeVote).
+  function homeOrder(state, helpers) {
+    const events = memberEvents(state, helpers);
+    const kept = events.find(event => event.id === helpers.ui?.homeCard);
+    return kept ? [kept, ...events.filter(event => event !== kept)] : events;
+  }
+  // 운영 홈's first card (the live adminHome, 사용자 요청 2026-11-29): the members' vote card; null with no event.
+  function homeVoteCard(state, helpers) {
+    const [next] = homeOrder(state, helpers);
+    return next ? { id: next.id, date: next.date, html: voteArticle(state.events.find(event => event.id === next.id), state, helpers, true) } : null;
+  }
+
+  window.clubShare = { renderPublic, renderMember, renderShare, linkFor, homeVoteCard };
 })();

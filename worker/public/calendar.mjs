@@ -115,3 +115,22 @@ export function calendarDayPanel(date, rows, { listClass = 'event-list', action 
     ${rows.length ? `<ul class="${listClass}">${rows.join('')}</ul>` : ''}
   </section>`;
 }
+
+// 계획된 일정 under the calendar (사용자 요청 2026-11-29): pointing at a row, or focusing it, lightly marks its date in the
+// month grid (data-hint); leaving it clears the mark. Rows carry data-date. Installed once for the whole page.
+let hinting = false;
+export function calendarHints(root = document) {
+  if (hinting) return;
+  hinting = true;
+  const mark = (row, on) => {
+    const cell = row && root.querySelector(`.calendar-date[data-id="${row.dataset.date}"]`)?.closest('.calendar-day');
+    if (cell) cell.toggleAttribute('data-hint', on);
+  };
+  for (const [enter, leave] of [['pointerover', 'pointerout'], ['focusin', 'focusout']]) {
+    root.addEventListener(enter, event => mark(event.target.closest?.('.calendar-other-dates li[data-date]'), true));
+    root.addEventListener(leave, event => {
+      const row = event.target.closest?.('.calendar-other-dates li[data-date]');
+      if (row && !row.contains(event.relatedTarget)) mark(row, false);
+    });
+  }
+}
