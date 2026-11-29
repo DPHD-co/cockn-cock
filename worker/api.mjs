@@ -612,10 +612,10 @@ async function updateMember(env, id, body) {
   const statements = [sql(db, `
     UPDATE members SET name = COALESCE(?,name), active = COALESCE(?,active),
       gender = COALESCE(?,gender), memo = COALESCE(?,memo), grade = COALESCE(?,grade), affiliation = COALESCE(?,affiliation),
-      birth_year = CASE WHEN ? THEN ? ELSE birth_year END,
+      birth_year = CASE WHEN ? THEN ? WHEN ? THEN ? ELSE birth_year END,
       birthday = CASE WHEN ? THEN ? ELSE birthday END WHERE id = ? AND club_id = ?
-  `, name, active, gender, memo, grade, affiliation, +(birthYear !== undefined), birthYear ?? null,
-  +(birthday !== undefined), birthday ?? null, id, club)];
+  `, name, active, gender, memo, grade, affiliation, +Boolean(birthday), birthday ? birthYearOf(birthday) : null,
+  +(birthYear !== undefined), birthYear ?? null, +(birthday !== undefined), birthday ?? null, id, club)];
   if (active === 0) statements.push(sql(db, `
     DELETE FROM sessions WHERE member_id = ?
       AND EXISTS (SELECT 1 FROM members WHERE id = ? AND club_id = ? AND active = 0)
@@ -1145,17 +1145,17 @@ async function routeAdmin(db, env, url, method, body, user) {
   // 운영진 초대 (PLATFORM.md 인증): an organiser issues, reissues or retires the others, or turns the 운영 권한 on for a
   // member already on the 회원 명단 (ROLES.md 2단계); their own PIN is 번호 바꾸기.
   if (path === '/api/admin/organizers' && method === 'POST') {
-    const issued = await issueOrganizer(env, organizerName(body.name));
+    const issued = await issueOrganizer(env, organizerName(body.name), body.birthday);
     await record('organizer.add', issued.id, () => issued.name);
-    return json({ organizer: { id: issued.id, name: issued.name, mustChange: true }, temporaryPin: issued.pin }, 201);
+    return json({ organizer: { id: issued.id, name: issued.name, mustChange: true } }, 201);
   }
   const organizer = organizerPath.exec(path);
   if (organizer) {
     if (organizer[1] === user.id) throw new ApiError(409, '내 계정은 메뉴의 번호 바꾸기를 써 주세요.');
     if (method === 'POST' && organizer[2]) {
-      const issued = await reissueOrganizer(env, organizer[1]);
+      const issued = await reissueOrganizer(env, organizer[1], body.birthday ?? '');
       await record('organizer.reset', issued.id, () => issued.name);
-      return json({ temporaryPin: issued.pin });
+      return json({ name: issued.name });
     }
     if (method === 'PATCH' && !organizer[2]) {
       if (body.active === true) {

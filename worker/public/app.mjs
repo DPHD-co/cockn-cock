@@ -633,15 +633,6 @@ function matchingControl(control) {
 
 // The one-time 접속 안내. After a member's 비밀번호 재설정 and an organiser's 번호 재발급 it is titled "비밀번호 재설정"
 // (사용자 요청 2026-11-27); 운영진 추가, a new account rather than a reset, is titled "운영진 추가" after its button.
-function credentialDialog(name, temporaryPin, organizer = false, title = '비밀번호 재설정') {
-  const text = organizer
-    ? `${club.name} 운영진 접속 안내\n성함 ${name}\n임시 번호 ${temporaryPin}\n모임 화면 ${new URL(club.home, location.origin).href}\n처음 로그인하면 나만 아는 번호 6자리로 바꿔 주세요.`
-    : `${club.name} 접속 안내\n성함 ${name}\n임시 번호 ${temporaryPin}\n성함을 입력하고 임시 번호 6자리를 입력해 주세요.\n새 PIN을 설정할 때까지 임시 번호로 로그인할 수 있어요.\n${new URL(club.home, location.origin).href}`;
-  const who = organizer ? '운영진' : '회원';
-  openDialog(title, `<p>${esc(name)} ${who}에게 이 내용을 개인 메시지로 전달해 주세요. 임시 번호는 이 창을 닫으면 다시 볼 수 없어요.</p>
-    <textarea class="copy-text" readonly rows="6" aria-label="${who} 접속 안내">${esc(text)}</textarea>
-    ${button('접속 안내 복사', 'copy-invitation')}`);
-}
 
 // done: what the message says once copied (UX 점검표 10: the result in words).
 async function copy(text, done = '복사했어요.') {
@@ -1184,31 +1175,14 @@ async function doAction(action, itemId, tab) {
     // once (and kept). Every sign-in ends; votes and attendance stay.
     case 'reset-member': {
       const { member } = await request(`/api/admin/members/${id(itemId)}`);
-      openDialog('비밀번호 재설정', member.birthday
-        ? `<p>${esc(member.name)}님의 비밀번호를 생년월일 ${esc(member.birthday)}로 되돌려요. 지금 로그인은 모두 끊겨요.</p>`
-          + button('되돌리기', 'confirm-reset-member', { id: itemId })
-        : `<p>${esc(member.name)}님의 저장된 생년월일이 없어요. 입력하면 저장하고 그 번호로 되돌려요.</p>` + resetBirthdayForm(itemId));
+      openDialog('비밀번호 초기화', member.birthday
+        ? `<p>${esc(member.name)}님의 비밀번호를 생년월일 6자리로 초기화해요.</p>` + button('초기화', 'confirm-reset-member', { id: itemId })
+        : resetBirthdayForm(itemId));
       break;
     }
     case 'confirm-reset-member': {
       const { name } = await request(`/api/admin/members/${id(itemId)}/reset`, 'POST', {});
-      await showSaved(`${name}님의 비밀번호를 생년월일로 되돌렸어요.`);
-      break;
-    }
-    case 'reset-organizer': {
-      const organizer = state.admin.organizers.find(person => person.id === itemId);
-      if (!organizer) return showSaved('운영진 목록이 바뀌어 새로 불러왔어요.');
-      openDialog('운영진 번호 재발급', `<p>재발급하면 ${esc(organizer.name)}님의 지금 번호와 로그인이 바로 끊겨요. 새 임시 번호를 전달할 사람이 맞는지 확인해 주세요.</p>`
-        + button('새 임시 번호 만들기', 'confirm-reset-organizer', { id: itemId }));
-      break;
-    }
-    case 'confirm-reset-organizer': {
-      const organizer = state.admin.organizers.find(person => person.id === itemId);
-      if (!organizer) return showSaved('운영진 목록이 바뀌어 새로 불러왔어요.');
-      const result = await request(`/api/admin/organizers/${id(itemId)}/reset`, 'POST', {});
-      await load();
-      render();
-      credentialDialog(organizer.name, result.temporaryPin, true);
+      await showSaved(`${name}님의 비밀번호를 초기화했어요.`);
       break;
     }
     case 'remove-organizer': {
@@ -1228,7 +1202,7 @@ async function doAction(action, itemId, tab) {
         `${member.name}님의 운영 권한을 켰어요. 다음에 모임 화면을 열면 운영 메뉴가 보여요.`);
       // The page redraws with the 운영 권한 on: focus moves to its first action.
       // From a row's menu (no page open), focus goes back to that row.
-      (main.querySelector('[data-action="reset-organizer"]') ?? main.querySelector(`.member-row[data-id="${CSS.escape(itemId)}"]`))?.focus({ preventScroll: true });
+      (main.querySelector('[data-action="remove-organizer"]') ?? main.querySelector(`.member-row[data-id="${CSS.escape(itemId)}"]`))?.focus({ preventScroll: true });
       break;
     }
     case 'confirm-remove-organizer': {
@@ -1388,7 +1362,7 @@ async function doSubmit(kind, itemId, data, form) {
     }
     case 'reset-member': {
       const { name } = await request(`/api/admin/members/${id(itemId)}/reset`, 'POST', { birthday: read(data, 'birthday') });
-      await showSaved(`${name}님의 비밀번호를 생년월일로 되돌렸어요.`);
+      await showSaved(`${name}님의 비밀번호를 초기화했어요.`);
       break;
     }
     case 'member': {
@@ -1399,14 +1373,13 @@ async function doSubmit(kind, itemId, data, form) {
         const original = {
           name: form.elements.namedItem('name').defaultValue.trim(),
           active: form.querySelector('select[name="active"] option[selected]').value === 'true',
-          gender: form.querySelector('select[name="gender"] option[selected]')?.value ?? '',
+          gender: form.querySelector('input[name="gender"][checked]')?.value ?? '',
           grade: form.querySelector('select[name="grade"] option[selected]')?.value ?? '',
           affiliation: form.elements.namedItem('affiliation').defaultValue.trim(),
-          birthYear: form.elements.namedItem('birthYear').defaultValue.trim(),
           birthday: form.elements.namedItem('birthday').defaultValue.trim(),
           memo: form.elements.namedItem('memo').defaultValue.trim(),
         };
-        const updated = { ...profile, birthYear: read(data, 'birthYear'), birthday: read(data, 'birthday'), active: read(data, 'active') === 'true' };
+        const updated = { ...profile, birthday: read(data, 'birthday'), active: read(data, 'active') === 'true' };
         const changes = Object.fromEntries(Object.entries(updated).filter(([key, value]) => value !== original[key]));
         if (Object.keys(changes).length) await request(`/api/admin/members/${id(itemId)}`, 'PATCH', changes);
         // Saved (or nothing changed): back to the 회원 명단 with focus on that member's row.

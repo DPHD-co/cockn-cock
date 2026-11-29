@@ -250,6 +250,17 @@ export async function membersNamed(env, name, input = name) {
   return results;
 }
 
+// Six birthday digits from 6 or 8 entered (YYMMDD, YYYYMMDD, YYYY-MM-DD), a real past date, or a 400. The one check the
+// organiser and console paths share with api.mjs parseBirthday (사용자 결정 2026-11-29: every reset and every new
+// organiser goes by the birthday, never a random number).
+export function birthdayDigits(value) {
+  const raw = typeof value === 'string' ? value.trim().replaceAll('-', '') : '';
+  const full = /^\d{6}$/.test(raw) ? ['19' + raw, '20' + raw] : [raw];
+  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10).replaceAll('-', '');
+  if (!full.some(digits => fullBirthday(digits) && digits <= today)) throw new ApiError(400, '생년월일 6자리를 확인해 주세요.');
+  return raw.slice(-6);
+}
+
 function fullBirthday(value) {
   if (!/^(?:19|20)\d{6}$/.test(value)) return false;
   const date = value.slice(0, 4) + '-' + value.slice(4, 6) + '-' + value.slice(6, 8);
@@ -404,15 +415,3 @@ export async function makeMemberCredential(env, activationSecret) {
   return { hash, salt, version: randomHex(16) };
 }
 
-export function temporaryPin() {
-  // Rejection sampling avoids bias when shortening a random uint32 to six digits.
-  const codes = 1_000_000;
-  const upperBound = Math.floor(2 ** 32 / codes) * codes;
-  const sample = new Uint32Array(1);
-  while (true) {
-    crypto.getRandomValues(sample);
-    if (sample[0] >= upperBound) continue;
-    const pin = String(sample[0] % codes).padStart(6, '0');
-    if (!weakPin(pin)) return pin;
-  }
-}

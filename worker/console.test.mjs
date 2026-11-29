@@ -106,7 +106,6 @@ async function setup(t) {
 
 const cookieOf = response => response.headers.get('Set-Cookie')?.split(';')[0];
 const clubPanels = html => Object.fromEntries(html.split('<section class="panel" id="club-').slice(1).map(part => [part.slice(0, part.indexOf('"')), part]));
-const issuedPin = html => html.match(/<dt>임시 번호<\/dt><dd>(\d{6})<\/dd>/)?.[1];
 
 test('the console asks for its own login, is never cached or indexed, and the home links its login', async t => {
   const { env, receive } = await setup(t);
@@ -257,15 +256,15 @@ test('the console makes a club that opens at once, and its first organiser sets 
   assert.match(await blank.text(), /<form class="form" method="post" action="\/console\/clubs">/);
   assert.match(await (await receive('/console/new')).text(), /console-login/, 'the form needs the console login');
 
-  const club = { slug: 'new-club', name: '가상 새 모임', subtitle: '', schedule: '토요일', place: '가상 체육관', organizer: '가상 운영진' };
+  const club = { slug: 'new-club', name: '가상 새 모임', subtitle: '', schedule: '토요일', place: '가상 체육관', organizer: '가상 운영진', birthday: '850314' };
   assert.equal((await receive('/console/clubs', { method: 'POST', form: club })).status, 401, 'not signed in');
   assert.equal((await receive('/console/clubs', { method: 'POST', form: club, cookie, requestOrigin: 'https://elsewhere.test' })).status, 403);
   const made = await receive('/console/clubs', { method: 'POST', form: club, cookie });
   assert.equal(made.status, 201);
   const page = await made.text();
-  const pin = issuedPin(page);
-  assert.match(pin, /^\d{6}$/);
-  assert(page.includes(`임시 번호: ${pin}`) && page.includes(`${origin}/clubs/new-club/admin/`), 'a message to send');
+  // The first organiser signs in with their birthday (사용자 결정 2026-11-29: no random number); the page never prints it.
+  const pin = club.birthday;
+  assert(page.includes('처음 번호: 생년월일 6자리') && page.includes(`${origin}/clubs/new-club/`) && !page.includes(pin), 'a message to send');
 
   for (const [form, status, text] of [
     [club, 409, '이미 쓰는 모임 주소예요'],
@@ -308,8 +307,9 @@ test('the console makes a club that opens at once, and its first organiser sets 
 test('reissue, removal and a pause take effect at once', async t => {
   const { receive, signIn } = await setup(t);
   const cookie = cookieOf(await signIn({ id: 'console-fixture', password }));
-  const club = { slug: 'paused-club', name: '가상 쉬는 모임', subtitle: '', schedule: '', place: '', organizer: '가상 첫 운영진' };
-  const pin = issuedPin(await (await receive('/console/clubs', { method: 'POST', form: club, cookie })).text());
+  const club = { slug: 'paused-club', name: '가상 쉬는 모임', subtitle: '', schedule: '', place: '', organizer: '가상 첫 운영진', birthday: '850314' };
+  await receive('/console/clubs', { method: 'POST', form: club, cookie });
+  const pin = club.birthday;
   const api = (path, options = {}) => receive('/clubs/paused-club/api' + path, options);
   const own = cookieOf(await api('/admin/pin', { method: 'POST', json: { currentPin: pin, newPin: '615293' },
     cookie: cookieOf(await api('/login', { method: 'POST', json: { name: club.organizer, credential: pin } })) }));
@@ -318,17 +318,18 @@ test('reissue, removal and a pause take effect at once', async t => {
   const reissued = await receive(`/console/clubs/paused-club/organizers/${id}/reset`, { method: 'POST', form: {}, cookie });
   assert.equal(reissued.status, 200);
   const reissuedPage = await reissued.text();
-  assert.match(reissuedPage, /<h1>비밀번호 재설정<\/h1>/, 'a reissue is titled 비밀번호 재설정, as in the club screen');
-  const again = issuedPin(reissuedPage);
+  assert.match(reissuedPage, /<h1>비밀번호 재설정<\/h1>/, 'a reissue is titled 비밀번호 재설정');
+  // Back to the stored birthday, not a random number.
+  const again = club.birthday;
   assert.equal((await (await api('/admin/session', { cookie: own })).json()).user, null, 'reissuing ends their sessions');
   assert.equal((await (await api('/login', { method: 'POST', json: { name: club.organizer, credential: again } })).json()).user.mustChange, true);
 
-  const added = await receive('/console/clubs/paused-club/organizers', { method: 'POST', form: { organizer: '가상 둘째 운영진' }, cookie });
+  const added = await receive('/console/clubs/paused-club/organizers', { method: 'POST', form: { organizer: '가상 둘째 운영진', birthday: '870202' }, cookie });
   assert.equal(added.status, 201);
   const addedPage = await added.text();
   assert.match(addedPage, /<h1>운영진 추가<\/h1>/, 'adding an organiser is not a reset');
-  const second = issuedPin(addedPage);
-  assert.equal((await receive('/console/clubs/paused-club/organizers', { method: 'POST', form: { organizer: '가상 둘째 운영진' }, cookie })).status, 409);
+  const second = '870202';
+  assert.equal((await receive('/console/clubs/paused-club/organizers', { method: 'POST', form: { organizer: '가상 둘째 운영진', birthday: '880303' }, cookie })).status, 409);
   const secondLogin = await api('/login', { method: 'POST', json: { name: '가상 둘째 운영진', credential: second } });
   const secondId = (await secondLogin.json()).user.id;
   const asked = await receive(`/console/clubs/paused-club/organizers/${secondId}/remove`, { cookie });
@@ -382,8 +383,9 @@ test('/go opens a club from its address, and only an open one', async t => {
 test('changes are recorded per club with who and what, never birthdays or PINs, and a failed record never blocks a save', async t => {
   const { env, receive, signIn } = await setup(t);
   const cookie = cookieOf(await signIn({ id: 'console-fixture', password }));
-  const club = { slug: 'log-club', name: '가상 기록 모임', subtitle: '', schedule: '', place: '', organizer: '가상 기록 운영진' };
-  const pin = issuedPin(await (await receive('/console/clubs', { method: 'POST', form: club, cookie })).text());
+  const club = { slug: 'log-club', name: '가상 기록 모임', subtitle: '', schedule: '', place: '', organizer: '가상 기록 운영진', birthday: '850314' };
+  await receive('/console/clubs', { method: 'POST', form: club, cookie });
+  const pin = club.birthday;
   const api = (path, options = {}) => receive('/clubs/log-club/api' + path, options);
   const temporary = cookieOf(await api('/login', { method: 'POST', json: { name: club.organizer, credential: pin } }));
   const own = cookieOf(await api('/admin/pin', { method: 'POST', cookie: temporary, json: { currentPin: pin, newPin: '615293' } }));
@@ -402,7 +404,7 @@ test('changes are recorded per club with who and what, never birthdays or PINs, 
   assert.equal((await as(`/admin/events/${event.id}/settlement`, 'PUT', { priorSingles: 1, priorTubes: 0, remainingSingles: 0, courtDonation: 0, confirmed: false })).status, 200);
   assert.equal((await as('/admin/notices', 'POST', { title: '가상 기록 공지', body: '본문', published: true })).status, 201);
   assert.equal((await as('/admin/progress', 'PUT', { year: 2026, half: 2, memberId: member.id, rewarded: true })).status, 200);
-  const reset = await (await as(`/admin/members/${member.id}/reset`, 'POST', {})).json();
+  await as(`/admin/members/${member.id}/reset`, 'POST', {});
   assert.equal((await as(`/admin/members/${member.id}`, 'PATCH', { active: false })).status, 200);
   await receive('/console/clubs/log-club/status', { method: 'POST', form: { status: 'suspended' }, cookie });
   await receive('/console/clubs/log-club/status', { method: 'POST', form: { status: 'active' }, cookie });
@@ -423,7 +425,7 @@ test('changes are recorded per club with who and what, never birthdays or PINs, 
   assert.match(summary('대신 응답'), /가상 기록 회원 · 선발, 점심$/);
   assert.match(summary('출석 기록'), /가상 기록 회원 · 출석 \(직접 인정\)$/);
   assert.match(summary('회원 수정'), /^가상 기록 회원 · 활동 중지$/);
-  for (const secret of ['19900517', '900517', pin, '615293', reset.temporaryPin]) assert(!html.includes(secret), 'no birthday or PIN in the log');
+  for (const secret of ['19900517', '900517', pin, '615293']) assert(!html.includes(secret), 'no birthday or PIN in the log');
   assert.equal((await receive('/console/clubs/log-club/log', { method: 'POST', form: {}, cookie })).status, 405);
   assert.match(await (await receive('/console/clubs/log-club/log')).text(), /console-login/, 'the log needs the console login');
   assert.doesNotMatch(await (await receive('/console/clubs/first-club/log', { cookie })).text(), /가상 기록/, 'each club sees its own');
@@ -453,8 +455,8 @@ test('an organiser issues, reissues and retires other organisers of their club, 
   const { receive, signIn } = await setup(t);
   const cookie = cookieOf(await signIn({ id: 'console-fixture', password }));
   const made = async (slug, organizer) => {
-    const pin = issuedPin(await (await receive('/console/clubs', { method: 'POST', cookie,
-      form: { slug, name: '가상 ' + slug, subtitle: '', schedule: '', place: '', organizer } })).text());
+    const pin = '850314';
+    await receive('/console/clubs', { method: 'POST', cookie, form: { slug, name: '가상 ' + slug, subtitle: '', schedule: '', place: '', organizer, birthday: pin } });
     const api = (path, options = {}) => receive(`/clubs/${slug}/api${path}`, options);
     const first = cookieOf(await api('/login', { method: 'POST', json: { name: organizer, credential: pin } }));
     const own = cookieOf(await api('/admin/pin', { method: 'POST', cookie: first, json: { currentPin: pin, newPin: '615293' } }));
@@ -467,12 +469,14 @@ test('an organiser issues, reissues and retires other organisers of their club, 
   assert.deepEqual(listed.organizers.map(row => [row.name, row.mustChange]), [['가상 첫 운영진', false]]);
   const me = listed.organizers[0].id;
 
-  const added = await as('/admin/organizers', 'POST', { name: '가상 둘째 운영진' });
+  // A new organiser signs in first with the birthday given (사용자 결정 2026-11-29: no random number).
+  assert.equal((await as('/admin/organizers', 'POST', { name: '가상 둘째 운영진' })).status, 400, 'the birthday is required');
+  const added = await as('/admin/organizers', 'POST', { name: '가상 둘째 운영진', birthday: '870202' });
   assert.equal(added.status, 201);
-  const { organizer: second, temporaryPin } = await added.json();
-  assert.match(temporaryPin, /^\d{6}$/);
-  assert.equal((await as('/admin/organizers', 'POST', { name: '가상 둘째 운영진' })).status, 409);
-  assert.equal((await as('/admin/organizers', 'POST', { name: ' ' })).status, 400);
+  const { organizer: second } = await added.json();
+  const temporaryPin = '870202';
+  assert.equal((await as('/admin/organizers', 'POST', { name: '가상 둘째 운영진', birthday: '880303' })).status, 409);
+  assert.equal((await as('/admin/organizers', 'POST', { name: ' ', birthday: '880303' })).status, 400);
   const secondLogin = await api('/login', { method: 'POST', json: { name: '가상 둘째 운영진', credential: temporaryPin } });
   assert.equal((await secondLogin.json()).user.mustChange, true);
   assert.equal((await as('/admin/organizers', 'POST', { name: '가상 셋째' }, cookieOf(secondLogin))).status, 403, 'a temporary PIN opens nothing else');
@@ -481,7 +485,9 @@ test('an organiser issues, reissues and retires other organisers of their club, 
   assert.equal((await as(`/admin/organizers/${me}`, 'PATCH', { active: false })).status, 409);
   const reissued = await as(`/admin/organizers/${second.id}/reset`, 'POST', {});
   assert.equal(reissued.status, 200);
-  const again = (await reissued.json()).temporaryPin;
+  // Back to the stored birthday.
+  const again = temporaryPin;
+  assert.deepEqual(await reissued.json(), { name: '가상 둘째 운영진' });
   assert.equal((await (await api('/admin/session', { cookie: cookieOf(secondLogin) })).json()).user, null, 'their sign-in ended');
   assert.equal((await api('/login', { method: 'POST', json: { name: '가상 둘째 운영진', credential: again } })).status, 200);
 

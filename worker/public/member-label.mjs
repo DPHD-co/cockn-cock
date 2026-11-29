@@ -1,12 +1,9 @@
 const genders = { '': '미기재', male: '남성', female: '여성', other: '기타' };
 
-// The choices are 남성 and 여성 only (사용자 결정 2026-11-29). A member saved before with none (or 기타) keeps it: the form
-// then shows an empty 선택 until someone picks (genderField), and the name tag still reads it (genders).
+// The choices are 남성 and 여성 only (사용자 결정 2026-11-29); a member saved before with none (or 기타) keeps it until one
+// is picked, and the name tag still reads it (genders).
 export function genderChoices() {
   return [['male', genders.male], ['female', genders.female]];
-}
-export function genderField(current = '') {
-  return Object.hasOwn({ male: 1, female: 1 }, current) ? genderChoices() : [['', '선택'], ...genderChoices()];
 }
 
 // 급수 (사용자 결정 2026-11-29): S, then A to F; '' is 미기재.
