@@ -1185,14 +1185,15 @@ export function membersScreen(members, organizers = [], me = null, group = 'all'
   const organizerIds = new Set(organizers.map(organizer => organizer.id));
   const rank = member => member.id === me ? 0 : organizerIds.has(member.id) ? 1 : 2;
   const ordered = members.map((member, index) => ({ member, index })).sort((a, b) => rank(a.member) - rank(b.member) || a.index - b.index);
-  // One row a member, the whole row opens 회원 수정; under the name: 급수 and age, then what is not the usual (운영진, 활동 중지).
+  // One row a member, the whole row opens their page. On the name's line (사용자 결정 2026-11-29): a lime dot before my own
+  // name, a grey 운영진 pill after an organiser's; under it 급수 · 나이 and 활동 중지 when so.
   const year = Number(today().slice(0, 4));
   const rows = ordered.map(({ member }) => {
     const organizer = organizerIds.has(member.id);
-    const facts = [...memberFacts(member, year), organizer ? '운영진' : '', member.active ? '' : '활동 중지'].filter(Boolean);
+    const facts = [...memberFacts(member, year), member.active ? '' : '활동 중지'].filter(Boolean);
     const groups = [organizer ? 'organizer' : '', member.active ? 'active' : 'inactive'].filter(Boolean).join(' ');
     const shown = group === 'all' || groups.split(' ').includes(group);
-    return `<li data-search="${esc(member.name)}" data-group="${groups}"${shown ? '' : ' hidden'}><button type="button" class="event-link" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 수정"><span>${member.id === me ? `<span class="me-row">${memberNameTag(member, esc)}<span class="me-mark">나</span></span>` : memberNameTag(member, esc)}
+    return `<li data-search="${esc(member.name)}" data-group="${groups}"${shown ? '' : ' hidden'}><button type="button" class="event-link" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 수정"><span><span class="name-row">${member.id === me ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${memberNameTag(member, esc)}${organizer ? '<span class="role-pill">운영진</span>' : ''}</span>
     ${facts.length ? `<small>${esc(facts.join(' · '))}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
   });
   // The counts sit in the chips themselves, so the head keeps only 회원 추가.
