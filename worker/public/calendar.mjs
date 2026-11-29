@@ -63,18 +63,13 @@ export function shiftMonth(month, step) {
 // Every date from today on is a button, including spillover days, and so is a past date that had an event (to look back
 // at it). A past date with nothing on it is only a faded number: no event can be made on a day that has gone (사용자
 // 결정 2026-11-27). Only the shown month has event markers.
-// detail: the chosen date's box (calendarDayPanel). It opens inside the grid right under the chosen date's week, its
-// top joined to the chosen date like a tail (사용자 요청 2026-11-29); a date outside the shown month keeps it under the
-// grid.
-export function calendarBlock(events, { month, today, selected = '', icon, detail = '' }) {
+export function calendarBlock(events, { month, today, selected = '', icon }) {
   const [year, index] = month.split('-').map(Number);
   const lead = new Date(Date.UTC(year, index - 1, 1)).getUTCDay();
   const length = new Date(Date.UTC(year, index, 0)).getUTCDate();
   const byDate = new Map();
   for (const event of events) byDate.set(event.date, [...(byDate.get(event.date) ?? []), event]);
   const cells = [];
-  let weekHasSelected = false;
-  let placed = false;
   for (let cell = 0; cell < Math.ceil((lead + length) / 7) * 7; cell++) {
     const date = new Date(Date.UTC(year, index - 1, 1 - lead + cell));
     const iso = date.toISOString().slice(0, 10);
@@ -84,18 +79,12 @@ export function calendarBlock(events, { month, today, selected = '', icon, detai
     const css = `calendar-day${other ? ' is-other' : ''}${iso === today ? ' is-today' : ''}${list.length ? ' has-events' : ''}${list.length && list.every(event => event.done) ? ' is-done' : ''}`;
     const description = list.length ? ` · ${list.map(event => `${event.kind} ${event.title}`).join(', ')}` : other ? '' : ' · 일정 없음';
     const label = `${dayLabel(date)}${iso === today ? ' 오늘' : ''}${description}`;
-    if (iso === selected) weekHasSelected = true;
     if (iso < today && !list.length) {
       cells.push(`<li class="${css} is-past"><span class="calendar-date"><span class="calendar-number">${day}</span></span></li>`);
-    } else {
-      cells.push(`<li class="${css}"><button type="button" class="calendar-date" data-action="calendar-day" data-id="${iso}" aria-pressed="${iso === selected}" aria-label="${escapeText(label)}"${iso === today ? ' aria-current="date"' : ''}>
+      continue;
+    }
+    cells.push(`<li class="${css}"><button type="button" class="calendar-date" data-action="calendar-day" data-id="${iso}" aria-pressed="${iso === selected}" aria-label="${escapeText(label)}"${iso === today ? ' aria-current="date"' : ''}>
       <span class="calendar-number">${day}</span></button></li>`);
-    }
-    if (cell % 7 === 6 && weekHasSelected && detail) {
-      cells.push(`<li class="calendar-detail">${detail}</li>`);
-      placed = true;
-    }
-    if (cell % 7 === 6) weekHasSelected = false;
   }
   return `<div class="calendar" data-month="${month}"${selected ? ' data-selected' : ''}>
     <div class="calendar-head">
@@ -105,7 +94,7 @@ export function calendarBlock(events, { month, today, selected = '', icon, detai
     </div>
     <div class="calendar-weekdays" aria-hidden="true">${weekdays.map(name => `<span>${name}</span>`).join('')}</div>
     <ol class="calendar-days" aria-labelledby="calendar-title">${cells.join('')}</ol>
-  </div>${placed ? '' : detail}`;
+  </div>`;
 }
 
 // The month a calendar-month button opens from the month on screen: prev or next.

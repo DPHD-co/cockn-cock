@@ -332,11 +332,10 @@
   }
   // 일정 달력 (worker/public/calendar.mjs, built into calendar.js): the live month grid; the past, the finished and the
   // cancelled quiet. ui.calendarMonth is the month picked, this month when none was.
-  // detail: the chosen date's box, opened inside the grid under that date's week (calendar.mjs calendarBlock).
-  function calendar(events, detail = '') {
+  function calendar(events) {
     const marks = events.map(event => ({date:event.date, title:event.title, kind:kindLabels[event.kind] ?? kindLabels.regular,
       done:eventDone(event)}));
-    return window.clubCalendar.calendarBlock(marks, {month:ui.calendarMonth ?? today.slice(0, 7), selected:ui.calendarDate, today, icon, detail});
+    return window.clubCalendar.calendarBlock(marks, {month:ui.calendarMonth ?? today.slice(0, 7), selected:ui.calendarDate, today, icon});
   }
   function selectedCalendarDate() { return ui.calendarDate; }
   // An event that is over for the calendar (the live calendarEvents done): ended, or 마무리 확정, or cancelled.
