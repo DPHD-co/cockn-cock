@@ -188,7 +188,7 @@
   // of cards. Links are the shell's own routes, so the demo opens them in place.
   function memberPage(content, helpers, back = null) {
     const { escape } = helpers;
-    return `<div class="public-share-page member-page">${back ? `<a class="member-back" href="#${escape(back[0])}" data-route="${escape(back[0])}">${helpers.icon('arrow-left', 18)} ${back[1]}</a>` : ''}${content}</div>`;
+    return `<div class="public-share-page member-page">${back ? `<a class="member-back" href="#${escape(back[0])}" data-route="${escape(back[0])}">${back[1]}</a>` : ''}${content}</div>`;
   }
 
   function renderPublic(route, state, helpers) {
