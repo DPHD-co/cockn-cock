@@ -523,8 +523,34 @@ function closeDialog({ instant = false } = {}) {
     }, 220);
     return;
   }
+  if (!instant && dialog.dataset.morph === 'pill' && morphs()) {
+    // The sheet shrinks back into the pill it came from (사용자 결정 2026-11-29).
+    const pill = main.querySelector('.locked-pill');
+    if (pill) {
+      const transition = document.startViewTransition(() => {
+        dialog.close();
+        pill.style.viewTransitionName = 'login-sheet';
+      });
+      transition.finished.finally(() => pill.style.removeProperty('view-transition-name'));
+      return;
+    }
+  }
   dialog.close();
   unlockDialogScroll();
+}
+
+// The locked 일정 tab's pill grows into the 로그인 sheet: one named box moves from the pill's rectangle to the dialog's
+// (share.css ::view-transition-group(login-sheet)). Without View Transitions, or with 모션 줄이기, the sheet just opens.
+const morphs = () => Boolean(document.startViewTransition) && !reducedMotion.matches;
+function morphFromPill(opener, open) {
+  if (!opener?.classList.contains('locked-pill') || !morphs()) return open();
+  opener.style.viewTransitionName = 'login-sheet';
+  const transition = document.startViewTransition(() => {
+    opener.style.removeProperty('view-transition-name');
+    open();
+    dialog.dataset.morph = 'pill';
+  });
+  return transition.updateCallbackDone;
 }
 
 function matchingControl(control) {
@@ -781,7 +807,7 @@ async function doAction(action, itemId, tab) {
     // Keep the public screen in place while the member signs in over it.
     case 'sign-in':
       Object.assign(signIn, { name: null, numberStep: false });
-      showLoginStep();
+      morphFromPill(dialogOpener, showLoginStep);
       break;
     case 'pin':
       openDialog(state.user?.organizer && state.user.mustChange ? '내 번호 정하기' : '번호 바꾸기', pinForm({ organizer: Boolean(state.user?.organizer) }));
@@ -1586,6 +1612,7 @@ dialog.addEventListener('close', () => {
   unlockDialogScroll();
   dialog.className = 'dialog';
   dialog.removeAttribute('data-motion');
+  dialog.removeAttribute('data-morph');
   dialog.replaceChildren();
   const opener = dialogOpener;
   dialogOpener = null;

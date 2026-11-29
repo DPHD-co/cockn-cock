@@ -50,7 +50,7 @@ body:has(.admin-app) .site-header { display: none; }
 .sk-card .public-share-content { display: grid; gap: var(--space-12); }
 .sk-card + .sk-card { margin-top: var(--space-16); }
 .sk-fact { width: 70%; height: 18px; }
-.sk-cta { height: 46px; border-radius: 11px; }
+.sk-cta { height: 46px; border-radius: var(--control-radius); }
 .sk-back { width: 72px; height: 18px; margin-block: var(--space-12) var(--space-24); }
 .sk-stack { display: grid; gap: var(--space-12); }
 .sk-meta { width: 60%; height: 12px; }
@@ -58,7 +58,7 @@ body:has(.admin-app) .site-header { display: none; }
 .sk-counts { display: grid; gap: var(--space-12); padding-block: var(--space-8); }
 .sk-count { display: grid; gap: var(--space-8); }
 .sk-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); }
-.sk-choice { height: 56px; border-radius: 11px; }
+.sk-choice { height: 56px; border-radius: var(--control-radius); }
 /* Member lists (skeleton.mjs list): rows on the page under a muted label or the 일정 count and 달력으로 보기. */
 .sk-list { display: grid; }
 .sk-list .sk-rows { border-block: 1px solid var(--line); }
@@ -72,7 +72,7 @@ body:has(.admin-app) .site-header { display: none; }
 .sk-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); }
 .sk-month { height: 100px; border-radius: 4px; }
 .sk-slots { display: flex; gap: var(--space-8); }
-.sk-slot { width: 44px; height: 44px; border-radius: 8px; }
+.sk-slot { width: 44px; height: 44px; border-radius: var(--control-radius); }
 /* 일정 하나 (skeleton.mjs event): the title and its two lines, then the tab's numbers, bar and button. */
 .sk-event-head { display: grid; gap: var(--space-8); margin-bottom: var(--space-12); }
 .sk-event-body { display: grid; gap: var(--space-12); margin-top: var(--space-16); }
@@ -86,7 +86,7 @@ body:has(.admin-app) .site-header { display: none; }
 .admin-skeleton .sidebar .sk { background: var(--menu-hover); }
 .sk-brand { width: 92px; height: 18px; }
 .sk-nav { display: grid; gap: var(--space-12); margin-top: var(--space-32); }
-.sk-nav-item { height: 36px; border-radius: 8px; }
+.sk-nav-item { height: 36px; border-radius: var(--control-radius); }
 .sk-crumb { width: 120px; height: 16px; }
 .admin-skeleton .topbar-inner { justify-content: space-between; }
 .sk-icon { width: 24px; height: 24px; border-radius: 7px; }
@@ -170,7 +170,7 @@ button[data-pending]:not([hidden])::after { content: ''; position: absolute; ins
 .login-greeting p { font-weight: 600; overflow-wrap: anywhere; }
 .login-back { flex: 0 0 var(--touch-target); width: var(--touch-target); height: var(--touch-target); }
 .login-form input[name="name"] { width: 100%; min-height: 46px; }
-.login-form input[name], .login-code-cells > span { border: 1px solid var(--field-line); border-radius: 8px; background: var(--surface); }
+.login-form input[name], .login-code-cells > span { border: 1px solid var(--field-line); border-radius: var(--control-radius); background: var(--surface); }
 .club-login-dialog input[name], .login-code-cells > span { border-color: var(--neutral-muted); }
 .login-submit { width: 100%; min-height: 46px; }
 .club-login-dialog .login-submit { background: var(--neutral-ink); }
@@ -278,4 +278,39 @@ button[data-pending]:not([hidden])::after { content: ''; position: absolute; ins
   .hero { padding: var(--space-48); }
   .login-card { padding-inline: var(--space-24); }
   .console-page { padding-top: var(--space-32); }
+}
+
+/* 로그인 sheet in the pill's theme (사용자 결정 2026-11-29): the same gray (--gray-600), white text and 6px corners as
+   "로그인해야 볼 수 있어요", so the pill can grow into it. Fields are outlined on the gray; the one filled control is
+   the white 다음/로그인 button. */
+.club-login-dialog { --focus: var(--white); border: 0; border-radius: var(--control-radius); background: var(--gray-600); color: var(--white); }
+.club-login-dialog .dialog-head { border-bottom-color: var(--gray-500); }
+.club-login-dialog :is(.dialog-close, .login-back, .login-help-toggle),
+.club-login-dialog .login-help-toggle[aria-expanded="true"] { color: var(--white); }
+.club-login-dialog :is(.dialog-close, .login-back, .login-help-toggle):hover { background: var(--gray-700); }
+.club-login-dialog :is(.login-field > label, .login-label-row label, .login-pending, .login-pending .shuttle-inline) { color: var(--gray-200); }
+.club-login-dialog .login-guide { background: var(--gray-700); color: var(--white); }
+.club-login-dialog input[name], .club-login-dialog .login-code-cells > span { border-color: var(--gray-400); background: transparent; color: var(--white); caret-color: var(--white); }
+.club-login-dialog .login-code:focus-within .login-code-cells > [data-position] { border-color: var(--white); background: var(--gray-700); }
+.club-login-dialog .login-code-cells > [data-filled]::after { background: var(--white); }
+.club-login-dialog .login-form input[aria-invalid="true"],
+.club-login-dialog .login-code:has(input[aria-invalid="true"]) .login-code-cells > span { border-color: var(--white); }
+/* Error red is unreadable on the gray, so the message sits on the error tint and the fields keep it. */
+.club-login-dialog .inline-error:not([hidden]) { padding: var(--space-4) var(--space-8); border-radius: var(--control-radius); background: var(--error-soft); color: var(--error); }
+.club-login-dialog .login-form .login-field.login-rejected :is(input[name="credential"], .login-code-cells > span) { border-color: var(--error-soft); background: var(--gray-700); }
+.club-login-dialog .login-submit { background: var(--white); color: var(--ink); }
+.club-login-dialog .login-submit:not(:disabled, [aria-pressed="true"]):hover { background: var(--gray-200); }
+.club-login-dialog[data-morph="pill"] { view-transition-name: login-sheet; }
+/* The pill became the sheet, so it is not also left behind under the dim. */
+html:has(.club-login-dialog[data-morph="pill"]) .locked-pill { visibility: hidden; }
+
+/* The pill → sheet morph (app.mjs morphFromPill): started by a tap on the pill; the box grows from the pill's rectangle
+   at the screen centre to the sheet's and back on close; it runs once; the header and tab bar stay put (only the box and
+   the dim move). The sheet's own arrival is off while it morphs. 모션 줄이기: the sheet opens without it. */
+@media (prefers-reduced-motion: no-preference) {
+  .club-login-dialog[data-morph="pill"] :is(.dialog-head, .dialog-body) { animation: none; }
+  ::view-transition-group(login-sheet) { animation-duration: var(--dur-nudge); animation-timing-function: var(--ease-settle); overflow: clip; border-radius: var(--control-radius); }
+  ::view-transition-old(login-sheet), ::view-transition-new(login-sheet) { height: 100%; object-fit: none; }
+  ::view-transition-new(login-sheet) { object-position: 50% 0; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-nudge); }
 }
