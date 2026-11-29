@@ -188,6 +188,9 @@ function readHash() {
   });
   // 내 기록's old address (#record) is my own row of the members' 회원 탭 now (views.mjs memberSections).
   if (section === 'record' && appSections(state.user).some(([name]) => name === 'people')) return { section: 'people', itemId: state.user?.id ?? 'me', tab: null };
+  // #vote/<id> (a 카톡 vote link): an organiser gets the members' vote screen too, with a way to the 운영 화면
+  // (사용자 결정 2026-11-29: the KakaoTalk-like vote is what the link shows); for anyone else it is the 일정 화면 itself.
+  if (section === 'vote') return { section: itemId && operating(state.user) ? 'vote' : 'event', itemId: itemId || null, tab: null };
   if (!appSections(state.user).some(([name]) => name === section)) return { section: 'home', itemId: null, tab: null };
   const item = (section === 'event' || section === 'notices' || section === 'members' || section === 'people') && itemId ? itemId : null;
   if (section === 'members') return { section, itemId: item, tab: item && item !== 'new' && tab === 'edit' ? 'edit' : null };
@@ -199,8 +202,8 @@ function applyHash() {
   state.section = section;
   state.eventTab = section === 'event' ? tab : null;
   state.memberEdit = section === 'members' && tab === 'edit';
-  // #event is the 일정 list, #event/:id one event (FLOW.md 5); #notices/:id one notice.
-  if (section === 'event') state.selectedEvent = itemId;
+  // #event is the 일정 list, #event/:id one event (FLOW.md 5); #notices/:id one notice; #vote/:id the members' vote.
+  if (section === 'event' || section === 'vote') state.selectedEvent = itemId;
   if (section === 'notices') state.selectedNotice = itemId;
   // #members/:id one member's page, #members/new the 회원 추가 page (사용자 결정 2026-11-29: a page, not a dialog).
   if (section === 'members') state.selectedMember = itemId;
@@ -209,7 +212,8 @@ function applyHash() {
 }
 
 function writeHash({ replace = false } = {}) {
-  const hash = state.section === 'event' && state.selectedEvent ? `#event/${id(state.selectedEvent)}${state.eventTab ? `/${state.eventTab}` : ''}`
+  const hash = state.section === 'vote' && state.selectedEvent ? `#vote/${id(state.selectedEvent)}`
+    : state.section === 'event' && state.selectedEvent ? `#event/${id(state.selectedEvent)}${state.eventTab ? `/${state.eventTab}` : ''}`
     : state.section === 'notices' && state.selectedNotice ? `#notices/${id(state.selectedNotice)}`
     : state.section === 'members' && state.selectedMember ? `#members/${id(state.selectedMember)}${state.memberEdit ? '/edit' : ''}`
     : state.section === 'people' && state.selectedPerson ? `#people/${id(state.selectedPerson)}` : `#${state.section}`;
@@ -331,7 +335,12 @@ async function load() {
     }
     return;
   }
-  // A 카톡 notice link opens the notice as members read it; 내 기록 is the organiser's own member listing.
+  // A 카톡 notice link opens the notice as members read it, a 카톡 vote link the vote; 내 기록 is the organiser's own member listing.
+  if (state.section === 'vote') {
+    ({ event: state.event } = await request(`/api/public/vote/${id(state.selectedEvent)}`));
+    await loadOwnVote(state.selectedEvent);
+    return;
+  }
   if (state.section === 'notices' && state.selectedNotice) {
     ({ notice: state.notice } = await request(`/api/public/notice/${id(state.selectedNotice)}`));
     return;
@@ -427,6 +436,7 @@ function sectionScreen(voteSaved) {
     }
     return section === 'notices' ? memberNoticesScreen(state.listing) : homeScreen(state.listing, club, user, state.homeVote && { ...state.homeVote, voteSaved });
   }
+  if (section === 'vote') return memberVoteScreen(state.event, state.vote, state.eligible, voteSaved, true, { staff: true });
   if (section === 'home') return adminHome(state.admin, state.upcoming, state.last, state.listing);
   if (section === 'members' && state.selectedMember) {
     const organizer = state.admin.organizers.find(person => person.id === state.selectedMember);
@@ -579,7 +589,7 @@ function openDialog(title, body, className = '', focusTarget = '#dialog-title') 
 function openAdminMenu() {
   showDialog(`<button type="button" class="icon-button menu-toggle" data-action="close" aria-label="메뉴 닫기">${menuIcon}</button>
     <div class="menu-panel"><header class="mobile-nav-header">${brand(club)}</header>
-    <div class="mobile-nav-links"><h2 id="dialog-title" class="sr-only">모임 메뉴</h2>${adminMenu(state.section, state.user)}
+    <div class="mobile-nav-links"><h2 id="dialog-title" class="sr-only">모임 메뉴</h2>${adminMenu(state.section === 'vote' ? 'event' : state.section, state.user)}
       <div class="mobile-nav-account">${accountActions(state.user)}</div></div></div>`,
   'mobile-navigation admin-menu-dialog', '[aria-current="page"]');
 }
@@ -811,6 +821,7 @@ async function goTo(section, { eventId = null, noticeId = null, memberId = null,
   // refresh: the same member's page again after 저장, with what the server kept.
   const reload = refresh || section !== previous.section
     || (section === 'event' && (list ? previous.selectedEvent !== null : eventId !== null && eventId !== previous.selectedEvent))
+    || (section === 'vote' && eventId !== previous.selectedEvent)
     || (section === 'notices' && noticeId !== previous.selectedNotice)
     || (section === 'members' && memberId !== previous.selectedMember)
     || (section === 'people' && personId !== previous.selectedPerson);
@@ -1132,7 +1143,7 @@ async function doAction(action, itemId, tab) {
     case 'cancel-vote': {
       const { vote, counts } = await request(votePath(), 'PUT', { slot: null, lunch: false });
       state.vote = vote;
-      if (operating(state.user)) await loadEvent();
+      if (operating(state.user) && state.section !== 'vote') await loadEvent();
       else if (state.section === 'home' && state.homeVote) Object.assign(state.homeVote, { vote, event: { ...state.homeVote.event, counts } });
       else state.event.counts = counts;
       render();
@@ -1355,8 +1366,8 @@ async function doSubmit(kind, itemId, data, form) {
     case 'vote': {
       const { vote, counts } = await request(votePath(), 'PUT', { slot: read(data, 'slot'), lunch: data.has('lunch') });
       state.vote = vote;
-      // The organisers' 일정 상세 shows the counts with names, so it reloads; members see counts only.
-      if (operating(state.user)) await loadEvent();
+      // The organisers' 일정 상세 shows the counts with names, so it reloads; members (and the 카톡 vote link, #vote) see counts only.
+      if (operating(state.user) && state.section !== 'vote') await loadEvent();
       else if (state.section === 'home' && state.homeVote) Object.assign(state.homeVote, { vote, event: { ...state.homeVote.event, counts } });
       else state.event.counts = counts;
       render({ voteSaved: true });
@@ -1864,6 +1875,7 @@ function followAddress() {
   if (loginPending) return;
   const { section, itemId, tab } = readHash();
   if (state.section === section && (section !== 'event' || (state.selectedEvent === itemId && state.eventTab === tab))
+    && (section !== 'vote' || state.selectedEvent === itemId)
     && (section !== 'notices' || state.selectedNotice === itemId) && (section !== 'members' || (state.selectedMember === itemId && state.memberEdit === (tab === 'edit')))
     && (section !== 'people' || state.selectedPerson === itemId)) return;
   navigationVersion++;
@@ -1874,7 +1886,7 @@ function followAddress() {
   Object.assign(control.dataset, { action: 'tab', id: section });
   const event = section === 'event';
   void run(() => goTo(section, {
-    eventId: event ? itemId : null, noticeId: section === 'notices' ? itemId : null, memberId: section === 'members' ? itemId : null, personId: section === 'people' ? itemId : null,
+    eventId: event || section === 'vote' ? itemId : null, noticeId: section === 'notices' ? itemId : null, memberId: section === 'members' ? itemId : null, personId: section === 'people' ? itemId : null,
     tab, push: false, list: event && !itemId,
   }), control);
 }
@@ -1904,7 +1916,8 @@ desktopNavigation.addEventListener('change', event => {
 
 if (clubPage && club.name) {
   // A 카톡 link opens its event's vote (#event/<id>) or the notice in the shell, on the shell's own address.
-  if (sharedPath) history.replaceState(null, '', `${club.home}#${sharedPath[1] === 'vote' ? 'event' : 'notices'}/${sharedPath[2]}`);
+  // A 카톡 vote link opens #vote/<id>: the vote as members see it, organisers included (사용자 결정 2026-11-29, readHash).
+  if (sharedPath) history.replaceState(null, '', `${club.home}#${sharedPath[1] === 'vote' ? 'vote' : 'notices'}/${sharedPath[2]}`);
   showLoading(lastOperating());
   document.title = clubTitle;
   clubLink.href = club.home;

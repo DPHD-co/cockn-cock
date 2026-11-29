@@ -682,6 +682,9 @@
 .vote-form[data-mode="result"] :is(.vote-submit, .vote-cancel),
 .vote-form[data-mode="edit"] .vote-again { display: none; }
 .vote-cancel { justify-self: center; min-height: var(--touch-target); padding: 0 var(--space-12); border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--t3); text-decoration: underline; cursor: pointer; }
+/* An organiser who came by the 카톡 vote link (views.mjs memberVoteScreen staff): one quiet link under the card. */
+.vote-staff { margin: var(--space-16) 0 0; text-align: center; }
+.vote-staff a { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--muted); font-size: var(--t3); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 700px) { .vote-bar { bottom: calc(80px + env(safe-area-inset-bottom)); } }
 
 .public-form-note {
