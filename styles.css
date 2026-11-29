@@ -155,7 +155,7 @@ p { line-height: 1.58; }
 :is(.home-list, .event-page) .event-link { min-height: 64px; }
 .plain-page .event-link { min-height: 56px; }
 :is(.home-list, .event-page, .plain-page) .event-link strong { font-size: var(--t3); }
-.home-empty { margin: 0; padding: var(--space-16) 0; border-top: 1px solid var(--line); font-size: var(--t3); }
+.home-empty { margin: 0; padding: var(--space-16) 0; font-size: var(--t3); }
 .now-card { display: grid; gap: var(--space-4); padding: var(--space-16) var(--space-16); }
 .now-when, .now-fact { margin: 0; overflow-wrap: anywhere; }
 .now-when { color: var(--muted); font-size: var(--t3); }
@@ -191,7 +191,6 @@ p { line-height: 1.58; }
 .list-search .search-field input { width: 100%; }
 .list-search .filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-8); }
 .plain-page > .form-note { margin: 0; }
-.plain-page > .notice-list { border-top: 1px solid var(--line); }
 .plain-page > .notice-list .notice-item:first-child { padding-top: var(--space-16); }
 .plain-page > .notice-list .notice-item:last-child { padding-bottom: var(--space-16); }
 .event-page .event-past { margin-top: 0; border-top: 0; }
@@ -209,7 +208,7 @@ p { line-height: 1.58; }
 .vote-box .muted { font-size: var(--t3); }
 .vote-roster { margin-top: var(--space-16); }
 /* 내 응답: one line that unfolds the members' own vote form (share.css .public-form). */
-.event-page .my-vote { margin-top: var(--space-12); border-block: 1px solid var(--line); }
+.event-page .my-vote { margin-top: var(--space-12); }
 .my-vote summary { justify-content: space-between; color: var(--ink); }
 .my-vote .public-form { padding-bottom: var(--space-16); }
 /* A list of names: one line each, the one action at its end (응답 변경). */
@@ -278,7 +277,7 @@ p { line-height: 1.58; }
   .now-actions { grid-auto-flow: column; justify-content: start; }
   .now-actions .btn { min-width: 168px; }
 }
-.event-past { margin-top: var(--space-8); border-top: 1px solid var(--line); }
+.event-past { margin-top: var(--space-8); }
 .event-past summary { display: flex; align-items: center; gap: var(--space-4); min-height: var(--touch-target); color: var(--muted); font-size: var(--t3); font-weight: 600; cursor: pointer; }
 .event-past summary::-webkit-details-marker { display: none; }
 .event-past[open] summary svg { transform: rotate(90deg); }
@@ -891,7 +890,9 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 /* 면의 위계 (사용자 결정 2026-11-29: "배경과 박스의 위계가 안 보인다, 컬러톤으로 구분하고 심플하게"): the page is grey
    (--paper), what you read or press sits on white (--surface) with no edge line, and lists are white sheets of rows. */
 .main-content .panel, .main-content .public-share-card { border-color: transparent; }
-.main-content :is(.event-list, .name-list, .att-list, .member-records) { padding-inline: var(--space-16); border-block: 0; border-radius: 15px; background: var(--surface); }
+.main-content :is(.event-list, .name-list, .att-list, .member-records, .notice-list, .my-vote, .data-table-wrap) { padding-inline: var(--space-16); border-block: 0; border-radius: 15px; background: var(--surface); }
+/* Inside a sheet the rows are parted by one line between them, never above the first or under the last. */
+.main-content .data-table tbody tr:last-child td { border-bottom: 0; }
 .main-content .home-flows .event-link { padding-inline: var(--space-16); border-bottom: 0; border-radius: 15px; background: var(--surface); }
 /* The demo's 운영진 · 회원 switch in the phone menu, as at the foot of the sidebar. */
 .mobile-nav-account { margin: var(--space-16) var(--space-8) 0; padding-top: var(--space-16); border-top: 1px solid var(--menu-line); }
