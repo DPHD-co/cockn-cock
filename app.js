@@ -132,7 +132,7 @@
     return label.replace(/ \(([일월화수목금토])\)$/, ' $1요일');
   }
   function brand() {
-    return `<a class="brand" href="#home" data-route="home"><img class="brand-mark" width="43" height="43" src="${escape(brandAsset)}" alt=""><span><strong>썬콕19</strong><small>일요 배드민턴 모임</small></span></a>`;
+    return `<a class="brand" href="#home" data-route="home"><img class="brand-mark" width="43" height="43" src="${escape(brandAsset)}" alt=""><span><strong>썬콕19</strong><small>배드민턴 모임</small></span></a>`;
   }
   function navLink([key, label, glyph], active) {
     return `<a class="nav-link${active === key ? ' active' : ''}" href="#${key}" data-route="${key}"${active === key ? ' aria-current="page"' : ''}>${icon(glyph,19)}<span>${label}</span>${active === key ? '<i aria-hidden="true"></i>' : ''}</a>`;
@@ -410,8 +410,7 @@
       <p class="now-when">${kicker} · ${escape(kindPrefix(event))}${fullDate(event.date)} · ${escape(event.time)}${event.endTime ? '–'+escape(event.endTime) : ''}</p>
       <h2 id="next-event-title">${pinMark(event)}${escape(event.title)}</h2>
       <p class="now-fact">${fact}</p>${nowSteps(stage)}${numbers}
-      <div class="now-actions">${actions}</div>
-      <a class="btn btn-text now-own" href="#public-vote/${id}" data-route="public-vote/${id}">회원 화면 체험</a></section>`;
+      <div class="now-actions">${actions}</div></section>`;
   }
   // A list on the page itself (the live homeList and homeRow): a quiet label with one action, then whole rows.
   function homeList(title, titleId, rows, empty, action = '') {

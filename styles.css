@@ -171,13 +171,8 @@ p { line-height: 1.58; }
 .now-stats dt { color: var(--muted); font-size: var(--t3); }
 .now-stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .now-meter { display: block; width: 100%; height: 6px; margin-top: var(--space-12); border-radius: 99px; background: var(--line); overflow: hidden; }
-.now-meter rect { fill: url(#gauge-fill); }
-/* 게이지 (사용자 요청 2026-11-27): dark green that lights up in full lime at its right end, like a firefly's tail: --court
-   to 80% of the fill, a short turn, --lime from 94% to the tip. One gradient (index.html .gauge-defs) for every SVG bar, the same stops
-   for the demo's HTML bar. */
-.gauge-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-.gauge-from { stop-color: var(--court); }
-.gauge-to { stop-color: var(--lime); }
+/* 게이지: one solid black fill (사용자 결정 2026-11-29 "그라데이션은 빼자"; the lime tail of 2026-11-27 went with it). */
+.now-meter rect { fill: var(--court); }
 .now-note { margin: var(--space-16) 0 0; color: var(--muted); font-size: var(--t3); }
 .now-actions { display: grid; gap: var(--space-8); margin-top: var(--space-16); }
 .now-actions .btn { min-height: 48px; font-size: var(--t3); }
@@ -464,11 +459,7 @@ p { line-height: 1.58; }
 .bar-label { display: flex; align-items: start; gap: var(--space-12); justify-content: space-between; font-size: var(--t3); margin-bottom: var(--space-8); }
 .bar-label strong { white-space: nowrap; }
 .bar-track { height: 10px; background: var(--hint); border-radius: 7px; overflow: hidden; }
-.bar-fill { height: 100%; background: linear-gradient(90deg, var(--court) 80%, var(--lime) 94%); border-radius: 7px; }
-.routine-list { padding-left: 1.4rem; margin: 0; }
-.routine-list li { padding: var(--space-4) 0 var(--space-8) var(--space-4); }
-.routine-list li::marker { color: var(--court); font-weight: 600; }
-.routine-list p { color: var(--muted); font-size: var(--t3); }
+.bar-fill { height: 100%; background: var(--court); border-radius: 7px; }
 input:not([type=checkbox]):not([type=radio]), select, textarea { border: 1px solid var(--field-line); min-height: 40px; border-radius: 8px; background-color: #fff; color: var(--ink); padding: var(--space-8) var(--space-12); max-width: 100%; }
 .search-field input:not([type=checkbox]) { padding-left: 35px; }
 select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%23526359' stroke-width='1.5'%3E%3Cpath d='m3 5 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 30px; }
@@ -565,14 +556,15 @@ textarea { min-height: 100px; resize: vertical; }
     position: fixed; z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
     inset: auto max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     max-width: 420px; margin-inline: auto; padding: 6px; border-radius: 16px;
-    background: var(--ink); box-shadow: 0 12px 30px #17171738, 0 2px 8px #1717171f;
+    /* White like the page's surfaces (사용자 결정 2026-11-29: the black bar was too heavy); the shadow lifts it off the grey. */
+    background: var(--surface); box-shadow: 0 12px 30px #17171724, 0 2px 8px #17171714;
   }
   .tab-bar-link {
     display: grid; place-items: center; min-width: 0; min-height: 48px; border: 0; border-radius: 11px;
-    background: transparent; color: var(--menu-text-2); transition: background-color var(--dur-quick), color var(--dur-quick);
+    background: transparent; color: var(--muted); transition: background-color var(--dur-quick), color var(--dur-quick);
   }
   .tab-bar-link { position: relative; z-index: 1; }
-  .tab-bar-link:hover { background: var(--menu-hover); color: var(--menu-text); }
+  .tab-bar-link:hover { background: var(--hint); color: var(--ink); }
   /* The lime mark under the current one of the four (DESIGN.md 6 하단 메뉴): one column wide (6px padding, 4px gaps). */
   .tab-bar-mark { position: absolute; inset-block: 6px; left: 6px; width: calc((100% - 24px) / 4); border-radius: 11px; background: var(--lime); translate: calc(var(--tab-index, 0) * (100% + 4px)) 0; }
   /* The column comes from data-current, not a style attribute: the live CSP (style-src 'self') drops those. */
@@ -661,9 +653,12 @@ html.menu-locked body {
   align-items: center;
   min-height: calc(56px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) var(--space-64) 0 var(--space-16);
-  border-bottom: 1px solid var(--menu-line);
 }
-.mobile-nav-header .brand { margin: 0; }
+/* The drawer's head is the page header's row (사용자 요청 2026-11-29): 56px under the safe area, the 32px mark and the name
+   on one line, centred, with × where ☰ was. */
+.mobile-nav-header .brand { gap: var(--space-8); margin: 0; }
+.mobile-nav-header .brand-mark { width: 32px; height: 32px; border-radius: 8px; }
+.mobile-nav-header .brand small { display: none; }
 .mobile-navigation .nav-link { min-width: 44px; min-height: 44px; }
 .mobile-nav-links {
   padding: var(--space-12) var(--space-16) calc(var(--space-16) + env(safe-area-inset-bottom));
@@ -686,9 +681,9 @@ html.menu-locked body {
 .menu-toggle .menu-icon-top { transform: translateY(3px) rotate(45deg); }
 .menu-toggle .menu-icon-bottom { transform: translateY(-3px) rotate(-45deg); }
 /* Dark menu on --ink (sidebar and mobile menu): text 6.6–12.5:1; the focus ring turns lime (12:1) because --focus is 1.9:1 here. */
-:is(.sidebar, .mobile-navigation, .tab-bar) { color-scheme: dark; }
+:is(.sidebar, .mobile-navigation) { color-scheme: dark; }
 :is(.sidebar, .mobile-navigation) :is(.brand small, .sidebar-footer small) { color: var(--menu-muted); }
-:is(.sidebar, .mobile-navigation, .tab-bar) :focus-visible { outline-color: var(--lime); }
+:is(.sidebar, .mobile-navigation) :focus-visible { outline-color: var(--lime); }
 .mobile-navigation :is(.icon-button, .btn-text) { color: var(--menu-text-2); }
 .mobile-navigation :is(.icon-button:hover, .btn-text:not(:disabled):hover) { background: var(--menu-hover); }
 /* Opening: the drawer slides in from the right while the two lines cross into ×. Closing (×, Esc, the dim area) runs

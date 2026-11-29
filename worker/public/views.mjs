@@ -185,7 +185,7 @@ function form(kind, body, label, id = '', css = '') {
 // The head of a screen (단순화 5): the top bar already names it, so the h1 is for reading programs and focus; what shows
 // is one quiet line (a count or what the screen is for) and one action.
 function pageHead(title, description = '', actions = '') {
-  return `<header class="list-tools"><h1 tabindex="-1" class="sr-only">${title}</h1><p>${description}</p>${actions}</header>`;
+  return `<header class="list-tools"><h1 tabindex="-1" class="sr-only">${title}</h1>${description ? `<p>${description}</p>` : ''}${actions}</header>`;
 }
 
 function table(columns, rows, empty, css = '') {
@@ -235,7 +235,7 @@ function choiceFields(event, vote, lunchLabel, slots = ['early', 'late', 'no'], 
 function countsSummary(counts) {
   if (!counts) return '';
   const answered = counts.early + counts.late + counts.no;
-  return `<p class="member-counts-note">${answered ? `응답 ${answered}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}` : '아직 응답이 없어요'} · 누가 응답했는지는 보이지 않아요</p>`;
+  return `<p class="member-counts-note">${answered ? `응답 ${answered}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}` : '아직 응답이 없어요'}</p>`;
 }
 
 /* Member screens: the demo's public share card (share.css). */
@@ -300,8 +300,7 @@ function countsBlock(counts, event) {
   if (!coming && !counts.lunch && !counts.no && !counts.waiting) return '<div class="member-counts"><p class="member-counts-head"><strong>응답 현황</strong><span>아직 응답이 없어요</span></p></div>';
   const rows = [[voteLabel('early', event), counts.early, 'slot'], [voteLabel('late', event), counts.late, 'slot'], ['점심 함께', counts.lunch, 'lunch']];
   return `<div class="member-counts"><p class="member-counts-head"><strong>응답 현황</strong><span>참석 ${coming}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}${counts.no ? ` · 불참 ${counts.no}명` : ''}</span></p>
-    <ul>${rows.map(([label, n, tone]) => `<li><span>${esc(label)}</span><strong>${n}명</strong><svg class="member-count-bar" viewBox="0 0 ${Math.max(coming, counts.lunch, 1)} 1" preserveAspectRatio="none" aria-hidden="true"><rect class="member-count-${tone}" width="${n}" height="1"/></svg></li>`).join('')}</ul>
-    <p class="member-counts-note">누가 응답했는지는 보이지 않아요</p></div>`;
+    <ul>${rows.map(([label, n, tone]) => `<li><span>${esc(label)}</span><strong>${n}명</strong><svg class="member-count-bar" viewBox="0 0 ${Math.max(coming, counts.lunch, 1)} 1" preserveAspectRatio="none" aria-hidden="true"><rect class="member-count-${tone}" width="${n}" height="1"/></svg></li>`).join('')}</ul></div>`;
 }
 
 // 로그인 없이 보기 (사용자 결정, 2026-11-26): before sign-in (signedIn false) the place reads 로그인 후 보여요, there are no
@@ -865,7 +864,6 @@ export function eventForm(event, id = '') {
     + formGroup('공개 설정', `<div class="form-grid">
       ${textarea('공개 안내', 'notes', event.notes, 'maxlength="3000" placeholder="날짜별 준비물이나 안내를 적어 주세요."')}
     </div>`
-      + note('로그인한 회원에게 표시되는 안내입니다. 개인 연락처와 회원 명단은 별도로 전달해 주세요.')
       + check('회원에게 일정 공개', 'published', event.published)
       + check('웹 투표 열기', 'open', event.open)),
     id ? '일정 저장' : '일정 만들기', id);
@@ -904,7 +902,7 @@ function eventList(events, month, calendarOpen, selected) {
       ${calendarToggle(calendarOpen, icon)}</header>
     ${calendarPanel(calendar + calendarDayPanel(selected, dayRows, { action: add, done: dayDone }))}
     <div class="calendar-other-dates">
-    ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : selected ? '' : '<p class="muted home-empty">진행 중인 일정이 없어요. 새 일정을 만들어 투표를 시작하세요.</p>'}
+    ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : selected ? '' : '<p class="muted home-empty">진행 중인 일정이 없어요.</p>'}
     ${pastRows.length ? `<details class="event-past"><summary>끝난 일정 ${pastRows.length}개${icon('chevron-right', 16)}</summary><ul class="event-list">${pastRows.join('')}</ul></details>` : ''}</div>`;
 }
 
@@ -1053,13 +1051,13 @@ function attendancePanel(event, roster, counts, confirmed, onlyUnmarked = false)
 // kinds: the 인정 방식 this club counts (모임 규칙); a kind already recorded stays listed so saving keeps it.
 export function attendanceForm(person, kinds) {
   const shown = Object.entries(recognitionLabel).filter(([kind]) => kinds.includes(kind) || kind === person.recognition);
-  return form('attendance', note('대타 인정은 당일 출석도 함께 체크해 주세요. 별도 승인 사유와 증빙은 이 화면에 기록하지 않습니다.')
-    + `<div class="form-grid">${select('실제 출석', 'present', [['', '미확인'], ['true', '출석'], ['false', '불참 확인']], person.present)}
+  return form('attendance',
+    `<div class="form-grid">${select('실제 출석', 'present', [['', '미확인'], ['true', '출석'], ['false', '불참 확인']], person.present)}
       ${select('줄서기 인정', 'recognition', [['', '해당 없음'], ...shown], person.recognition)}</div>`, '기록 저장', person.id);
 }
 
 export function overrideForm(event, person) {
-  return form('vote-override', note('운영진이 회원의 응답을 대신 변경합니다.') + choiceFields(event, person, '점심 식사에도 참여해요'), '응답 저장', person.id)
+  return form('vote-override', choiceFields(event, person, '점심 식사에도 참여해요'), '응답 저장', person.id)
     + (person.slot ? `<div class="form-actions">${button('응답 삭제', 'clear-vote', { id: person.id, css: 'text' })}</div>` : '');
 }
 
@@ -1080,8 +1078,7 @@ function guestsPanel(guests, confirmed) {
   const arrived = guests.filter(guest => guest.status === 'arrived').length;
   return `<section id="guests" class="home-list guest-list" aria-labelledby="guests-title"><header class="list-tools"><h2 id="guests-title">게스트 ${guests.length}명${guests.length ? ` · 도착 ${arrived}명` : ''}</h2>
       ${button(`${icon('plus', 16)} 게스트 추가`, 'new-guest', { css: 'secondary small', disabled: confirmed })}</header>
-    ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : '<p class="muted home-empty">등록된 게스트가 없어요.</p>'}
-    <p class="form-note">도착을 확인한 게스트만 실제 참여 인원에 들어가요.</p></section>`;
+    ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : ''}</section>`;
 }
 
 export function guestForm(guest = null) {
@@ -1129,10 +1126,8 @@ export function settlementPanel(value, counts, carry = null, guests = []) {
     <p class="muted">회원 ${counts.members}명 · 게스트 도착 ${counts.guests}명${s.confirmed ? ' · 마무리 확정' : ''}</p>
     ${payment ? note(payment) : ''}${counts.unmarked ? note(`출석을 확인하지 않은 회원 ${counts.unmarked}명은 마무리 집계에서 빠져요.`) : ''}
     <div class="now-actions">${button(`${icon('clipboard', 16)} 마무리 글 복사`, 'copy-report', { css: s.confirmed ? '' : 'secondary', disabled: !s.confirmed })}</div>
-    ${s.confirmed ? '' : '<p class="form-note">마무리를 확정하면 단체방에 붙여 넣을 마무리 글을 복사할 수 있어요.</p>'}
     ${form('settlement', `<div class="form-grid">${numbers}${numberField('코트 찬조금 (원)', 'courtDonation', s.courtDonation ?? 0)}</div>`
-      + stock + check('마무리 집계를 확인했어요', 'confirmed', s.confirmed)
-      + (s.confirmed ? note('확인을 해제하고 저장하면 출석과 게스트를 다시 고칠 수 있어요.') : ''), '마무리 기록 저장', '', 'settlement-form')}
+      + stock + check('마무리 집계를 확인했어요', 'confirmed', s.confirmed), '마무리 기록 저장', '', 'settlement-form')}
   </section>`;
 }
 
@@ -1161,8 +1156,7 @@ function organizersPanel(organizers, me) {
   });
   return `<section id="organizers" class="home-list organizer-list" aria-labelledby="organizers-title"><header class="list-tools"><h2 id="organizers-title">운영진 ${organizers.length}명</h2>
       ${button(`${icon('plus', 16)} 운영진 추가`, 'new-organizer', { css: 'secondary small' })}</header>
-    ${rows.length ? `<ul class="name-list">${rows.join('')}</ul>` : '<p class="muted home-empty">운영진이 없습니다.</p>'}
-    <p class="form-note">운영 메뉴를 쓰는 사람이에요. 회원 명단에서 고르거나, 명단에 없으면 새로 추가해요.</p></section>`;
+    ${rows.length ? `<ul class="name-list">${rows.join('')}</ul>` : '<p class="muted home-empty">운영진이 없습니다.</p>'}</section>`;
 }
 
 // 운영진 추가 (ROLES.md 2단계): someone on the 회원 명단 (candidates: active, without the 운영 권한) keeps their account
@@ -1191,7 +1185,6 @@ export function membersScreen(members, organizers = [], me = null) {
   return `<div class="plain-page">${pageHead('회원 관리', `전체 ${members.length}명 · 활동 중 ${active}명`, button(`${icon('plus', 17)} 회원 추가`, 'new-member', { css: 'secondary small' }))}
     <div class="list-search">${search('members')}</div>
     ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : '<p class="muted home-empty">등록된 회원이 없습니다.</p>'}
-    <p class="form-note">회원은 등록한 이름과 생년월일 6자리로 처음 로그인합니다.</p>
     ${organizersPanel(organizers, me)}</div>`;
 }
 
@@ -1204,7 +1197,7 @@ export function memberForm(member = null) {
     ${birthday}
     ${select('성별', 'gender', genderChoices(), member?.gender)}
     ${select('급수', 'grade', gradeChoices(), member?.grade ?? '')}
-    ${member ? field('출생연도', 'birthYear', member.birthYear ?? '', { attrs: 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"', help: '나이를 보여 주는 데만 써요. 새로 등록한 회원은 생년월일에서 저절로 들어가요.' }) : ''}
+    ${member ? field('출생연도', 'birthYear', member.birthYear ?? '', { attrs: 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"' }) : ''}
     ${textarea('메모 (운영진만 볼 수 있어요)', 'memo', member?.memo, 'rows="3" maxlength="500"')}</div>`
     + (member ? check('활동 회원', 'active', member.active) : ''), member ? '회원 저장' : '회원 등록', member?.id);
 }
@@ -1230,7 +1223,6 @@ export function memberAccess(member) {
 export function noticeForm(notice = null) {
   return form('notice', `<div class="form-grid">${field('제목', 'title', notice?.title, { wide: true, attrs: 'required maxlength="120"' })}
     ${textarea('공지 내용', 'body', notice?.body, 'required maxlength="4000" rows="6"')}</div>`
-    + note('공개한 공지는 로그인한 회원이 볼 수 있습니다. 계좌번호와 개인 정보는 공지에서 빼 주세요.')
     + check('링크 공개', 'published', notice?.published), '공지 저장', notice?.id);
 }
 
@@ -1267,8 +1259,8 @@ export function rulesScreen(rules) {
     <fieldset class="rule-choices"><legend>세는 줄서기 인정</legend>${kinds.join('')}</fieldset>
     <fieldset class="rule-choices"><legend>세는 일정 종류</legend>${eventKinds.join('')}</fieldset>
     <fieldset class="rule-choices"><legend>콕 수령</legend>${rewards.join('')}</fieldset>
-    ${note('바꾸면 반기 집계와 회원 내 기록(출석 포함)에 바로 반영돼요. 지난 출석 기록은 그대로 두고 세는 방법만 바뀌어요. 콕 수령 기록은 어느 쪽이든 운영진이 해요.')}`;
-  return `<div class="plain-page">${pageHead('모임 규칙', '줄서기 인정과 콕 수령을 우리 모임 방식대로 셉니다.')}
+`;
+  return `<div class="plain-page">${pageHead('모임 규칙')}
     ${form('rules', body, '규칙 저장', '', 'rules-form')}</div>`;
 }
 
@@ -1294,6 +1286,5 @@ export function progressScreen(year, half, members, rules, gender) {
     <div class="progress-period">${period}</div>
     <section class="progress-list" aria-labelledby="progress-title"><header class="list-tools"><h2 id="progress-title">${esc(year)}년 ${Number(half) === 1 ? '상반기' : '하반기'} 줄서기 인정 · ${members.length}명</h2></header>
       <div class="progress-filters">${genderFilter}${search('progress')}</div>
-      ${table(columns, rows, '해당 기간에 확인할 회원이 없습니다.', 'stack-table progress-table') + emptyFilter}</section>
-    <p class="form-note">구간 목표와 구간 나누기는 모임 규칙에서 바꿔요. 지급은 운영진이 확인한 뒤 기록해 주세요.</p></div>`;
+      ${table(columns, rows, '해당 기간에 확인할 회원이 없습니다.', 'stack-table progress-table') + emptyFilter}</section></div>`;
 }

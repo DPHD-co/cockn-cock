@@ -34,7 +34,7 @@
     // The head of a screen (the live pageHead): the top bar already names it, so the h1 is for reading programs; what
     // shows is one quiet line and one action.
     function heading(title, description, actions = '') {
-      return `<header class="list-tools"><h1 class="sr-only">${title}</h1><p>${description}</p>${actions}</header>`;
+      return `<header class="list-tools"><h1 class="sr-only">${title}</h1>${description ? `<p>${description}</p>` : ''}${actions}</header>`;
     }
 
     // A part of a screen without a box (단순화 8): a quiet heading line like the 게스트 list, what it holds, a note under it.
@@ -121,7 +121,7 @@
             <p class="muted">선발 ${report.early} · 후발 ${report.late} · 불참 ${report.no} · 점심 ${report.lunch}</p>
             <svg class="now-meter" viewBox="0 0 ${Math.max(report.total, 1)} 1" preserveAspectRatio="none" role="img" aria-label="응답 ${responded}/${report.total}명"><rect width="${responded}" height="1"/></svg></div>
             <div class="now-actions">${action(closed ? '마감 안내 복사' : '투표 링크 복사', closed ? 'copy-vote-closed' : 'copy-link', event.id, {tone: pollAvailable || closed ? 'primary' : 'secondary', extra: 'data-kind="vote"'})}</div>
-            ${pollAvailable && members.length ? `<a class="btn btn-text now-own" href="#public-vote/${encodeURIComponent(event.id)}" data-route="public-vote/${encodeURIComponent(event.id)}">회원 화면 체험</a>` : ''}</section>
+</section>
           <section class="vote-roster" aria-label="응답 명단"><header class="list-tools"><h2>미응답 ${silent.length}명</h2></header>
             ${silent.length ? `<ul class="name-list">${silent.map(member => row(member, '')).join('')}</ul>` : `<p class="muted home-empty">${members.length ? '모두 응답했어요.' : '이 일정에 등록된 멤버가 없어요.'}</p>`}
             ${waiting.length ? `<header class="list-tools"><h2>대기 ${waiting.length}명</h2></header><ul class="name-list">${waiting.map(member => row(member, `대기 ${position(member)}번 · ${slotLabel(event.votes[member.id])}`)).join('')}</ul>` : ''}
@@ -176,8 +176,7 @@
         const arrived = event.guests.filter(guest => guest.arrived).length;
         return `<section id="guests" class="home-list guest-list" aria-labelledby="guests-title"><header class="list-tools"><h2 id="guests-title">게스트 ${event.guests.length}명${event.guests.length ? ` · 도착 ${arrived}명` : ''}</h2>
             <button class="btn btn-secondary btn-small" type="button" data-action="open-guest" data-id="${e(event.id)}"${event.finalized ? ' disabled' : ''}>${icon('plus', 16)} 게스트 추가</button></header>
-          ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : '<p class="muted home-empty">등록된 게스트가 없어요.</p>'}
-          <p class="form-note">도착을 확인한 게스트만 실제 참여 인원에 들어가요.</p></section>`;
+          ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : ''}</section>`;
       }
 
       function finish() {
@@ -206,7 +205,7 @@
         const ready = event.finalized && report.recorded;
         const paid = report.guestPaid ? `게스트 비용 확인 ${report.guestPaid}명${report.transferWon ? ` · 이체 ${report.transferWon.toLocaleString('ko-KR')}원` : ''}${report.receivedShuttles ? ` · 콕 ${report.receivedShuttles}개` : ''}` : '';
         const note = event.finalized ? (report.recorded ? '' : '출석을 다시 열어 콕과 찬조금 기록을 입력할 수 있어요.')
-          : enabled ? '콕 잔여와 찬조금을 저장하고 출석 체크에서 출석을 확정하세요.' : '출석 체크가 시작되면 마무리 기록을 입력할 수 있어요.';
+          : enabled ? '' : '출석 체크가 시작되면 마무리 기록을 입력할 수 있어요.';
         // The live settlementPanel: the numbers read as one line, as 참석 투표; the form on the page with no box.
         return `<section id="settlement" class="settle-box" aria-labelledby="settlement-title"><h2 id="settlement-title" class="sr-only">모임 마무리</h2>
           <p class="vote-total">실제 참여 ${report.total}명</p>
@@ -302,24 +301,17 @@
       const credits = qualification(state);
       const creditRows = credits.byMember.filter(({member}) => matches(member)).map(({member, first, second, met}) => `<tr><td>${memberNameTag(member, e)}</td>
         <td>${first} / 3회</td><td>${second} / 3회</td><td>${met ? '<span class="state-word state-due">기준 충족</span>' : '<span class="state-word state-quiet">진행 중</span>'}</td></tr>`);
-      return heading('반기 집계', '실제 출석과 반기 줄서기 인정 횟수를 확인하세요.')
+      return heading('반기 집계', '')
         + `<div class="progress-filters">${selector}${genderFilter}</div>`
         + `<section class="settle-box" aria-label="출석 요약"><p class="vote-total">전체 출석률 ${report.total ? `${report.rate}%` : '—'}</p><p class="muted">일정 ${report.sessions}회 · 누적 출석 ${report.present}회</p></section>`
-        + group(`${credits.period} 줄서기 인정`, creditRows.length ? table(['멤버', credits.ranges[0], credits.ranges[1], '예시 3+3 기준'], creditRows) : empty('집계할 회원이 없어요.'), {
-          note: '확정한 일정에서 직접·대타·별도 인정을 합산한 횟수입니다. 수령 확정은 실제 기준에 따라 운영진이 확인합니다.'
-        })
-        + group('일정별 출석', bars.length ? `<div class="bar-chart">${bars.join('')}</div>` : empty('이 기간에 확정된 출석 기록이 없어요.'), {note: '일정 참여 대상 중 실제 출석한 인원이에요.'})
+        + group(`${credits.period} 줄서기 인정`, creditRows.length ? table(['멤버', credits.ranges[0], credits.ranges[1], '예시 3+3 기준'], creditRows) : empty('집계할 회원이 없어요.'))
+        + group('일정별 출석', bars.length ? `<div class="bar-chart">${bars.join('')}</div>` : empty('이 기간에 확정된 출석 기록이 없어요.'))
         + group('멤버별 출석', rows.length ? table(['멤버', '출석', '참여 대상 일정', '출석률'], rows) : empty('집계할 출석 기록이 없어요.'));
     }
 
     function repeat(state) {
       const rule = state.repeat;
-      const steps = [
-        ['다음 일정 만들기', '정해둔 요일, 시간, 장소를 새 일정에 불러와요.'],
-        ['공지와 투표 공유', '일정에서 공지 초안을 만들고, 공지와 참석 투표 링크를 단체 채팅방에 올리세요.'],
-        ['당일 체크와 마무리', '회원 실제 출석, 줄서기 인정, 게스트 도착을 확인하고 콕과 찬조금을 기록해요.']
-      ];
-      return heading('반복 일정', '정기 일정과 참석 투표를 한 번에 준비하세요.',
+      return heading('반복 일정', '',
         action('반복 설정 수정', 'open-repeat', '', {symbol: 'settings'}))
         + group('반복 설정', `<dl class="public-event-facts">
           <div><dt>일정 이름</dt><dd>${e(rule.title)}</dd></div>
@@ -327,10 +319,8 @@
           <div><dt>장소</dt><dd>${e(rule.place)}</dd></div>
           <div><dt>투표 마감</dt><dd>${rule.deadlineDays ? `일정 ${e(rule.deadlineDays)}일 전` : '일정 당일'} ${e(rule.deadlineTime)}</dd></div>
         </dl><div class="form-actions">${action('다음 일정 만들기', 'generate-next', '', {tone: 'primary', symbol: 'plus', extra: rule.enabled ? '' : 'disabled'})}</div>`, {
-          note: '다음 일정 만들기를 누르면 이 설정으로 일정과 투표를 준비해요.',
           actions: rule.enabled ? '<span class="state-word state-due">사용 중</span>' : '<span class="state-word state-quiet">사용 중지</span>'
-        })
-        + group('정기 일정 운영 순서', `<ol class="routine-list">${steps.map(([title, description]) => `<li><strong>${title}</strong><p>${description}</p></li>`).join('')}</ol>`);
+        });
     }
 
     function field(label, control, full = false) {
