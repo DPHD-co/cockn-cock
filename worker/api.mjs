@@ -951,10 +951,12 @@ async function setSettlement(db, club, id, body) {
   return { settlement: serializeSettlement(results.at(-1).results[0]) };
 }
 
+// 공지 (사용자 결정 2026-11-29): saving publishes it, members see it at once; 보관 (archiveNotice) is how one comes down.
+// published stays the column: 0 is 보관. An edit sends the notice's own state, so an archived one stays archived.
 async function saveNotice(db, club, body) {
   const title = text(body.title, '공지 제목', 120);
   const content = text(body.body, '공지 내용', 4000);
-  const published = +boolean(body.published ?? false, '공개 상태');
+  const published = +boolean(body.published ?? true, '공개 상태');
   const id = body.id ?? crypto.randomUUID();
   if (typeof id !== 'string' || !recordId.test(id)) bad('공지 기록을 확인해 주세요.');
 
@@ -1085,9 +1087,15 @@ async function setCancelled(db, club, id, body) {
 async function setPinned(db, club, table, id, body) {
   const pinned = boolean(body.pinned, '상단 고정');
   const replaceOldest = boolean(body.replaceOldest ?? false, '고정 교체');
+  // A notice in 보관 is off the members' screens, so it is neither pinned nor counted among the pinned.
   const live = table === 'events'
-    ? 'AND cancelled_at IS NULL AND NOT EXISTS (SELECT 1 FROM settlements s WHERE s.event_id = events.id AND s.confirmed = 1)' : '';
+    ? 'AND cancelled_at IS NULL AND NOT EXISTS (SELECT 1 FROM settlements s WHERE s.event_id = events.id AND s.confirmed = 1)' : 'AND published = 1';
   const row = await sql(db, `SELECT id, title, pinned_at FROM ${table} WHERE id = ? AND club_id = ? ${live}`, id, club).first();
+  if (!row && table === 'notices') {
+    const kept = await sql(db, 'SELECT id FROM notices WHERE id = ? AND club_id = ?', id, club).first();
+    if (kept && !pinned) return { pinnedAt: null, released: null };
+    if (kept) throw new ApiError(409, '보관한 공지는 고정할 수 없어요. 다시 공개한 뒤 고정해 주세요.');
+  }
   if (!row) {
     const gone = table === 'events' && await sql(db, 'SELECT cancelled_at FROM events WHERE id = ? AND club_id = ?', id, club).first();
     if (gone && !pinned) return { pinnedAt: null, released: null };
@@ -1218,12 +1226,22 @@ async function routeAdmin(db, env, url, method, body, user) {
   if (path === '/api/admin/notices' && method === 'POST') {
     const result = await saveNotice(db, club, body);
     await record(body.id ? 'notice.update' : 'notice.add', result.notice.id,
-      () => `${result.notice.title} · ${result.notice.published ? '공개' : '비공개'}`);
+      () => `${result.notice.title} · ${result.notice.published ? '공개' : '보관'}`);
     return json(result, body.id ? 200 : 201);
   }
   const notice = noticePath.exec(path);
   if (notice) {
     if (method !== 'PATCH') methodNotAllowed();
+    // 보관 / 다시 공개 (사용자 결정 2026-11-29): published alone. 보관 lets go of the pin with it.
+    if (Object.keys(body).length === 1 && 'published' in body) {
+      const published = boolean(body.published, '공개 상태');
+      const row = await sql(db, `UPDATE notices SET published = ?, pinned_at = CASE WHEN ? = 1 THEN pinned_at END
+        WHERE id = ? AND club_id = ? RETURNING ${noticeFields}, pinned_at`, +published, +published, notice[1], club).first();
+      if (!row) missing();
+      const result = { notice: serializeNotice(row) };
+      await record(published ? 'notice.restore' : 'notice.archive', notice[1], () => `${row.title} · ${published ? '다시 공개' : '보관'}`);
+      return json(result);
+    }
     if (Object.keys(body).some(key => key !== 'pinned' && key !== 'replaceOldest')) bad('공지 수정은 공지 저장으로 해 주세요.');
     const result = await setPinned(db, club, 'notices', notice[1], body);
     await record('notice.pin', notice[1], async () => `${

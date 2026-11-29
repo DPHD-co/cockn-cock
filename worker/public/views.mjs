@@ -864,8 +864,9 @@ function flowSummary(events) {
 
 // 운영 홈: 지금 할 일 card → 다른 일정 → 최근 공지 → 지난 일정, one column (단순화 3). The current menu names the view.
 export function adminHome({ events, notices }, upcoming, last = null, listing = null) {
-  const recent = notices.slice(0, 3).map(notice => homeRow('edit-notice', notice.id, `${pinMark(notice)}${esc(notice.title)}`,
-    `<time datetime="${esc(notice.date)}">${esc(shortDate(notice.date))}</time>${notice.published ? '' : ' · 비공개'}`));
+  // 최근 공지: what members see now; a notice in 보관 is not one of them.
+  const recent = notices.filter(notice => notice.published).slice(0, 3).map(notice => homeRow('edit-notice', notice.id, `${pinMark(notice)}${esc(notice.title)}`,
+    `<time datetime="${esc(notice.date)}">${esc(shortDate(notice.date))}</time>`));
   const day = today();
   const todays = events.filter(event => event.date === day && !event.cancelled).length;
   return `<div class="home-page">${upcoming?.event.date === day ? '' : todayBox(day, todays, button('일정 더 보기', 'tab', { id: 'event', css: 'text today-more' }))}
@@ -1064,16 +1065,20 @@ export function eventMenu({ event, settlement }) {
   ].join('')}</div>`;
 }
 
-// 공지 메뉴 (noticesScreen 더보기): the KakaoTalk preview of one notice; 복사·상단 고정·공지 수정 are icons on the notice.
-// 공지 메뉴 (사용자 요청 2026-11-29): 링크 복사, 상단 고정, 공지 수정 and 카톡 미리보기 in the one 더보기; the copies wait
-// for the notice to be public.
+// 공지 메뉴 (사용자 요청 2026-11-29): 링크 복사, 상단 고정, 공지 수정, 카톡 미리보기 and, last and quiet, 보관 in the one
+// 더보기. A notice in 보관 has 다시 공개 and 공지 수정 only: no link to copy, nothing to pin.
 export function noticeMenu(notice) {
-  return `<div class="menu-actions action-menu">${[
-    button('링크 복사', 'copy-notice-link', { id: notice.id, css: 'secondary', disabled: !notice.published }),
+  const actions = notice.published ? [
+    button('링크 복사', 'copy-notice-link', { id: notice.id, css: 'secondary' }),
     button(notice.pinnedAt ? '상단 고정 풀기' : '상단 고정', 'pin-notice', { id: notice.id, css: 'secondary' }),
     button('공지 수정', 'edit-notice', { id: notice.id, css: 'secondary' }),
-    button(`${icon('share', 16)} 카톡 미리보기`, 'copy-notice', { id: notice.id, css: 'secondary', disabled: !notice.published }),
-  ].join('')}</div>`;
+    button(`${icon('share', 16)} 카톡 미리보기`, 'copy-notice', { id: notice.id, css: 'secondary' }),
+    button('보관', 'archive-notice', { id: notice.id, css: 'text' }),
+  ] : [
+    button('다시 공개', 'restore-notice', { id: notice.id, css: 'secondary' }),
+    button('공지 수정', 'edit-notice', { id: notice.id, css: 'secondary' }),
+  ];
+  return `<div class="menu-actions action-menu">${actions.join('')}</div>`;
 }
 
 const recognitionLabel = { direct: '직접 인정', substitute: '대타 인정', approved: '별도 승인' };
@@ -1382,24 +1387,29 @@ function memberDelete(member, organizer, me) {
     ${button('회원 삭제', 'delete-member', { id: member.id, css: 'secondary small', label: `${member.name} 회원 삭제` })}</section>`;
 }
 
+// 공지 쓰기 (사용자 결정 2026-11-29): no 공개 box. Saving publishes; 보관 in the notice's 더보기 takes it down.
 export function noticeForm(notice = null) {
   return form('notice', `<div class="form-grid">${field('제목', 'title', notice?.title, { wide: true, attrs: 'required maxlength="120"' })}
     ${textarea('공지 내용', 'body', notice?.body, 'required maxlength="4000" rows="6"')}</div>`
-    + check('링크 공개', 'published', notice?.published), '공지 저장', notice?.id);
+, '공지 저장', notice?.id);
 }
 
 export function noticesScreen(notices) {
-  // 박스 동작 (DESIGN.md 5): one 더보기 at the notice's top-right holds 링크 복사 · 상단 고정 · 공지 수정 · 카톡 미리보기
+  // 박스 동작 (DESIGN.md 5): one 더보기 at the notice's top-right holds 링크 복사 · 상단 고정 · 공지 수정 · 카톡 미리보기 · 보관
   // (사용자 요청 2026-11-29: four icons squeezed the date and the title into broken lines). A pinned notice shows its mark.
-  const items = notices.map(notice => `<article class="notice-item">
-    <div class="box-top"><div><div class="notice-date"><time datetime="${esc(notice.date)}">${esc(dateLabel(notice.date))}</time><span>· ${notice.published ? '공개' : '비공개'}</span></div>
+  const item = notice => `<article class="notice-item">
+    <div class="box-top"><div><div class="notice-date"><time datetime="${esc(notice.date)}">${esc(dateLabel(notice.date))}</time></div>
       <h2>${pinMark(notice)}${esc(notice.title)}</h2></div>
       ${boxActions(iconAction('more', 'notice-menu', { id: notice.id, label: `${notice.title} 공지 메뉴` }))}</div>
     ${notice.body ? `<p class="preserve-lines">${esc(notice.body)}</p>` : ''}
-  </article>`);
-  const shown = notices.filter(notice => notice.published).length;
-  return `<div class="plain-page">${pageHead('공지', `공지 ${notices.length}개 · 회원에게 공개 ${shown}개`, button(`${icon('plus', 17)} 새 공지`, 'new-notice', { css: 'secondary small' }))}
-    ${items.length ? `<div class="notice-list">${items.join('')}</div>` : '<p class="muted home-empty">등록된 공지가 없습니다.</p>'}</div>`;
+  </article>`;
+  // 공지 is what members see; 보관 (사용자 결정 2026-11-29) folds under it, off the members' screens, for the organisers only.
+  const shown = notices.filter(notice => notice.published);
+  const kept = notices.filter(notice => !notice.published);
+  const archive = kept.length ? `<details class="notice-archive"><summary>보관 ${kept.length}개</summary>
+    <div class="notice-list">${kept.map(item).join('')}</div></details>` : '';
+  return `<div class="plain-page">${pageHead('공지', `공지 ${shown.length}개`, button(`${icon('plus', 17)} 새 공지`, 'new-notice', { css: 'secondary small' }))}
+    ${shown.length ? `<div class="notice-list">${shown.map(item).join('')}</div>` : '<p class="muted home-empty">등록된 공지가 없습니다.</p>'}${archive}</div>`;
 }
 
 // rules: the 모임 규칙 this table was counted under (worker/api.mjs progress): its 구간, goal and 콕 수령 대상.

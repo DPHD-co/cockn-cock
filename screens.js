@@ -238,14 +238,19 @@
       // 상단 고정 first, in the order pinned, then the newest (the live noticesScreen).
       const ordered = [...state.notices].sort((a, b) => (a.pinnedAt ?? Infinity) - (b.pinnedAt ?? Infinity) || b.date.localeCompare(a.date));
       // One 더보기 at the notice's top-right holds 링크 복사 · 상단 고정 · 공지 수정 and the rest (the live noticesScreen).
-      const items = ordered.map(notice => `<article class="notice-item">
+      const item = notice => `<article class="notice-item">
         <div class="box-top"><div><div class="notice-date"><time datetime="${e(notice.date)}">${e(dateLabel(notice.date))}</time></div>
           <h2>${pinMark(notice)}${e(notice.title)}</h2></div>
           ${boxActions(iconAction('more', 'open-actions', notice.id, `${notice.title} 공지 메뉴`, {kind: 'notice'}))}</div>
         <p class="preserve-lines">${e(notice.body)}</p>
-      </article>`);
-      return heading('공지', `공지 ${items.length}개`, addButton('새 공지', 'open-notice'))
-        + (items.length ? `<div class="notice-list">${items.join('')}</div>` : '<p class="muted home-empty">등록된 공지가 없어요.</p>');
+      </article>`;
+      // 보관 folds under the list, off the member view (the live noticesScreen, 사용자 결정 2026-11-29).
+      const shown = ordered.filter(notice => !notice.archived);
+      const kept = ordered.filter(notice => notice.archived);
+      const archive = kept.length ? `<details class="notice-archive"><summary>보관 ${kept.length}개</summary>
+        <div class="notice-list">${kept.map(item).join('')}</div></details>` : '';
+      return heading('공지', `공지 ${shown.length}개`, addButton('새 공지', 'open-notice'))
+        + (shown.length ? `<div class="notice-list">${shown.map(item).join('')}</div>` : '<p class="muted home-empty">등록된 공지가 없어요.</p>') + archive;
     }
 
     function option(value, label, selected) {
@@ -563,12 +568,15 @@
       if (dialog.kind === 'notice') {
         const notice = state.notices.find(item => item.id === dialog.id);
         if (!notice) return '';
-        // 링크 복사 · 상단 고정 · 공지 수정 first (the live noticeMenu), then this demo's 텍스트 복사 and 카톡 미리보기.
-        buttons.push(action('링크 복사', 'copy-link', notice.id, {extra: 'data-kind="notice"'}),
+        // 링크 복사 · 상단 고정 · 공지 수정 first (the live noticeMenu), then this demo's 텍스트 복사 and 카톡 미리보기, 보관
+        // last; a notice in 보관 has 다시 공개 and 공지 수정 only.
+        if (notice.archived) buttons.push(action('다시 공개', 'restore-notice', notice.id), action('공지 수정', 'open-notice', notice.id));
+        else buttons.push(action('링크 복사', 'copy-link', notice.id, {extra: 'data-kind="notice"'}),
           action(notice.pinnedAt ? '상단 고정 풀기' : '상단 고정', 'toggle-pin', notice.id, {extra: 'data-kind="notice"'}),
           action('공지 수정', 'open-notice', notice.id),
           action('텍스트 복사', 'copy-notice', notice.id, {symbol: 'clipboard'}),
-          action('카톡 미리보기', 'open-share', notice.id, {symbol: 'share', extra: 'data-kind="notice"'}));
+          action('카톡 미리보기', 'open-share', notice.id, {symbol: 'share', extra: 'data-kind="notice"'}),
+          action('보관', 'archive-notice', notice.id, {tone: 'text'}));
       } else {
         const event = state.events.find(item => item.id === dialog.id);
         if (!event) return '';

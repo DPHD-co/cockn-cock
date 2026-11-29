@@ -2,7 +2,8 @@
   'use strict';
 
   function content(kind, id, state) {
-    return (kind === 'vote' ? state.events : state.notices).find(item => item.id === id);
+    // A notice in 보관 is off the member view and its link, as the live published = 0.
+    return (kind === 'vote' ? state.events : state.notices.filter(item => !item.archived)).find(item => item.id === id);
   }
 
   function summary(kind, item, helpers) {
@@ -352,7 +353,7 @@
         <div class="calendar-other-dates">${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div></div></section>`, helpers);
     }
     if (route.page === 'member-notices') {
-      return memberPage(listCard('member-notices', '공지', pinnedFirst(state.notices).map(noticeRow), '게시된 공지가 없어요.', 'h1'), helpers);
+      return memberPage(listCard('member-notices', '공지', pinnedFirst(state.notices.filter(item => !item.archived)).map(noticeRow), '게시된 공지가 없어요.', 'h1'), helpers);
     }
     // 회원 홈 (FLOW.md 4·5): the big card, 응답할 투표 n개, 이후 일정 and 공지 with the pinned first.
     const [next, ...others] = events;
@@ -364,7 +365,7 @@
       ${next ? nextCard(next) : noNextCard()}
       ${waiting.length ? listCard('member-waiting', `응답할 투표 ${waiting.length}개`, waiting.map(eventRow), '') : ''}
       ${later.length ? listCard('member-events', '이후 일정', later.map(eventRow), '') : ''}
-      ${listCard('member-notices', '공지', pinnedFirst(state.notices).map(noticeRow), '게시된 공지가 없어요.')}`, helpers);
+      ${listCard('member-notices', '공지', pinnedFirst(state.notices.filter(item => !item.archived)).map(noticeRow), '게시된 공지가 없어요.')}`, helpers);
   }
 
   window.clubShare = { renderPublic, renderMember, renderShare, linkFor };
