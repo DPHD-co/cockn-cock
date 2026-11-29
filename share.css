@@ -824,3 +824,8 @@
 .main-content .member-empty h1 { margin: 0; font-size: var(--t2); font-weight: 600; }
 .member-empty p { margin: 0; color: var(--muted); word-break: keep-all; }
 .member-empty .share-button { justify-self: stretch; margin-top: var(--space-16); }
+
+/* 로그인 전 일정 탭: the page frosted and out of reach, one pill in the middle of the screen that opens 로그인. */
+.locked-view { filter: blur(6px); opacity: .6; pointer-events: none; user-select: none; }
+.locked-pill { position: fixed; z-index: 4; /* inset + auto margins, not translate: the shared arrival motion animates translate */ inset: 0; width: fit-content; height: fit-content; margin: auto; min-height: 48px; padding: var(--space-12) var(--space-24); border: 0; border-radius: 6px; background: var(--ink); color: var(--white); font-size: var(--t3); font-weight: 600; white-space: nowrap; box-shadow: 0 8px 24px #17171740; cursor: pointer; }
+.locked-pill:hover { background: var(--court-deep); }

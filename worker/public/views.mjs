@@ -520,12 +520,17 @@ export function memberEventsScreen({ events }, monthEvents, user, { month, selec
   const rows = memberOrder(events, now).filter(event => event.date !== selected).map(row);
   const dayRows = selected ? monthEvents.filter(event => event.date === selected).map(row) : [];
   const calendar = calendarOpen ? calendarBlock(calendarEvents(monthEvents, now), { month, selected, today: now.day, icon }) : '';
-  return memberPage(`<section class="public-share-card member-list" aria-labelledby="member-events"><div class="public-share-content">
+  const content = `<section class="public-share-card member-list" aria-labelledby="member-events"><div class="public-share-content">
     <h1 id="member-events" tabindex="-1">일정</h1><div class="list-tools"><span>예정 ${events.length}개</span>${calendarToggle(calendarOpen, icon)}</div>
     ${calendarPanel(calendar + calendarDayPanel(selected, dayRows, { listClass: 'member-records',
       done: calendarEvents(monthEvents.filter(event => event.date === selected), now).every(event => event.done) }))}
     <div class="calendar-other-dates">${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div>
-    </div></section>`);
+    </div></section>`;
+  // Before sign-in (사용자 결정 2026-11-29) the 일정 tab shows behind frosted glass, out of reach, with one pill in the
+  // middle that opens 로그인. A vote link from the 단체방 (#event/<id>) still opens without sign-in (로그인 없이 보기).
+  if (!user) return memberPage(`<div class="locked-view" inert>${content}</div>
+    <button type="button" class="locked-pill" data-action="sign-in">로그인해야 볼 수 있어요</button>`);
+  return memberPage(content);
 }
 
 export function memberNoticesScreen({ notices }) {
