@@ -219,31 +219,30 @@ function voteLabel(slot, event) {
 // three small boxes); 점심 is the same row as a check. Given the counts, a row also says how many chose it and a bar
 // behind it shows that share of everyone who answered. The live CSP blocks style attributes, so the bar is an SVG sized
 // by its viewBox (countsBlock). The demo's share.js draws the same markup.
-function choiceRow(type, name, value, checked, label, n, total) {
+// One answer row as in 카카오톡 투표 (사용자 요청 2026-11-29). With counts (the result, after one's own vote) the row is a
+// bar of that answer's share with "33% · 2명" at the right, and the most chosen 참석 answer (top) is outlined. Before
+// voting the form shows no numbers (share.css .vote-form[data-mode="edit"]).
+function choiceRow(type, name, value, checked, label, n, total, top = false) {
+  const share = total ? Math.round(n / total * 100) : 0;
   const bar = total ? `<svg class="choice-bar" viewBox="0 0 ${total} 1" preserveAspectRatio="none" aria-hidden="true"><rect width="${n}" height="1"/></svg>` : '';
-  return `<label class="public-choice"><input type="${type}" name="${name}"${value ? ` value="${value}"` : ''}${checked ? ' checked' : ''}${type === 'radio' ? ' required' : ''}><span>${bar}<i class="choice-mark" aria-hidden="true"></i><b>${esc(label)}</b>${total ? `<small>${n}명</small>` : ''}</span></label>`;
+  return `<label class="public-choice${top ? ' is-top' : ''}"><input type="${type}" name="${name}"${value ? ` value="${value}"` : ''}${checked ? ' checked' : ''}${type === 'radio' ? ' required' : ''}><span>${bar}<i class="choice-mark" aria-hidden="true"></i><b>${esc(label)}</b>${total ? `<small>${share}% · ${n}명</small>` : ''}</span></label>`;
 }
 
 function choiceFields(event, vote, lunchLabel, slots = ['early', 'late', 'no'], counts = null) {
-  const total = counts ? Math.max(counts.early + counts.late + counts.no, 1) : 0;
+  // The share of everyone who answered; the top answer is the one most chosen (ties are all outlined).
+  const total = counts ? counts.early + counts.late + counts.no : 0;
+  const most = total ? Math.max(...slots.map(slot => counts[slot])) : 0;
   return `<fieldset class="public-choices"><legend>참석</legend><div class="public-choice-list">${slots.map(slot =>
-    choiceRow('radio', 'slot', slot, vote?.slot === slot, voteLabel(slot, event), counts?.[slot] ?? 0, total)).join('')}</div></fieldset>
+    choiceRow('radio', 'slot', slot, vote?.slot === slot, voteLabel(slot, event), counts?.[slot] ?? 0, total, most > 0 && counts[slot] === most)).join('')}</div></fieldset>
     <div class="public-choice-list">${choiceRow('checkbox', 'lunch', '', vote?.lunch, lunchLabel, counts?.lunch ?? 0, total)}</div>`;
-}
-
-// Under the answer rows the counts are already in place: one line for the total and that names stay hidden.
-function countsSummary(counts) {
-  if (!counts) return '';
-  const answered = counts.early + counts.late + counts.no;
-  return `<p class="member-counts-note">${answered ? `응답 ${answered}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}` : '아직 응답이 없어요'}</p>`;
 }
 
 /* Member screens: the demo's public share card (share.css). */
 
 const courtLines = '<div class="share-art-decoration" aria-hidden="true"><span></span><span></span><span></span></div>';
 
-function memberCard(kind, type, title, head, content) {
-  return `<article class="public-share-card">
+function memberCard(kind, type, title, head, content, css = '') {
+  return `<article class="public-share-card${css ? ` ${css}` : ''}">
     <header class="public-story-head share-art--${kind}">${courtLines}<span class="public-share-type">${type}</span><h1 tabindex="-1">${esc(title)}</h1>${head}</header>
     <div class="public-share-content">${content}</div></article>`;
 }
@@ -312,17 +311,17 @@ function capacityInfo(event, counts = event.counts) {
 }
 
 export function memberVoteScreen(event, vote, eligible, voteSaved = false, signedIn = true) {
-  const facts = `<dl class="public-event-facts">
-    <div><dt>일시</dt><dd>${esc(dateLabel(event.date))} <span class="nowrap">${esc(event.time)}–${esc(event.endTime)}</span></dd></div>
-    <div><dt>장소</dt><dd>${placeText(event)}</dd></div>
-    <div><dt>투표 마감</dt><dd>${esc(deadlineLabel(event.deadline))}</dd></div></dl>`;
+  const answering = event.canVote && eligible && signedIn && !event.cancelled;
+  const answered = event.counts ? event.counts.early + event.counts.late + event.counts.no : 0;
+  // 카카오톡 투표의 머리 (사용자 요청 2026-11-29): a small 참석 투표, the title large, then one line for when and where and
+  // one for how many answered and the deadline, all centred. While the form is open the numbers live in its rows.
+  const head = `<p class="vote-when">${esc(dateLabel(event.date))} <span class="nowrap">${esc(event.time)}–${esc(event.endTime)}</span> · ${placeText(event)}</p>
+    <p class="vote-meta">${answering ? `${answered}명 참여${event.counts?.waiting ? ` · 대기 ${event.counts.waiting}명` : ''} · ` : ''}마감 ${esc(deadlineLabel(event.deadline))}</p>`;
   const notes = event.notes ? `<p class="public-share-body">${esc(event.notes)}</p>` : '';
-  // The answer comes before the 응답 현황 (DESIGN.md 6 UX 점검표 13 피츠): on a phone the choices and 응답 저장 sit in the
-  // first screen above the tab bar instead of below it.
-  return memberPage(memberCard('vote', event.cancelled ? '취소된 일정' : '참석 투표', event.title, '', facts + notes
+  return memberPage(memberCard('vote', event.cancelled ? '취소된 일정' : '참석 투표', event.title, head, notes
     + (capacityInfo(event) ? `<p class="public-form-note">${capacityInfo(event)}</p>` : '')
     + voteResponse(event, vote, eligible, voteSaved, signedIn)
-    + (event.canVote && eligible && signedIn && !event.cancelled ? countsSummary(event.counts) : countsBlock(event.counts, event))), { back: ['event', '일정'] });
+    + (answering ? '' : countsBlock(event.counts, event)), 'vote-card'), { back: ['event', '일정'] });
 }
 
 // The answer part of a vote: the member's own form (or why there is none). The organisers' 일정 상세 shows the same
@@ -339,12 +338,14 @@ function voteResponse(event, vote, eligible, voteSaved = false, signedIn = true)
     response = `<div class="public-form"><p class="public-status"><strong>투표하려면 로그인해 주세요.</strong></p>
       <button class="share-button share-button--primary" type="button" data-action="sign-in">로그인하고 투표하기</button></div>`;
   } else if (event.canVote && eligible) {
-    response = `<form class="public-form" data-form="vote" data-id="${esc(event.id)}">${current}
+    // After one's own vote the form shows the result, locked; 다시 투표하기 opens it again (app.mjs revote).
+    response = `<form class="public-form vote-form" data-form="vote" data-id="${esc(event.id)}" data-mode="${vote ? 'result' : 'edit'}">${current}
       ${event.capacity ? '<p class="public-form-note">정원이 차면 참석 응답은 대기로 등록돼요. 자리가 나면 순서대로 확정돼요.</p>' : ''}
-      ${choiceFields(event, vote, '점심 함께해요', undefined, event.counts)}
+      <fieldset class="vote-lock"${vote ? ' disabled' : ''}>${choiceFields(event, vote, '점심 함께해요', undefined, event.counts)}</fieldset>
       <p class="inline-error" role="alert" hidden></p>
-      <button class="share-button share-button--primary" type="submit">${vote ? '응답 변경' : '응답 저장'}</button>
-      ${vote ? '<button class="share-button share-button--secondary" type="button" data-action="cancel-vote">응답 취소</button>' : ''}</form>`;
+      <div class="vote-bar"><button class="share-button vote-submit" type="submit">투표하기</button>
+      ${vote ? '<button class="share-button vote-again" type="button" data-action="revote">다시 투표하기</button>' : ''}</div>
+      ${vote ? '<button class="vote-cancel" type="button" data-action="cancel-vote">응답 취소</button>' : ''}</form>`;
   } else if (event.canVote) {
     response = '<div class="public-form"><p class="public-status"><strong>이 일정에 응답할 수 없어요.</strong>운영진에게 참석 명단을 확인해 주세요.</p></div>';
   }

@@ -1028,6 +1028,15 @@ async function doAction(action, itemId, tab) {
       openDialog('회원 응답 변경', overrideForm(state.detail.event, findRoster(itemId)));
       break;
     // 응답 취소 (the vote screen, 내 응답): the answer goes, the form stays for a new one.
+    // 다시 투표하기: the result opens back into the choices, with the saved answer still picked (no request).
+    case 'revote': {
+      const form = main.querySelector('.vote-form');
+      if (!form) break;
+      form.dataset.mode = 'edit';
+      form.querySelector('.vote-lock').disabled = false;
+      (form.querySelector('.vote-lock input:checked') ?? form.querySelector('.vote-lock input')).focus({ preventScroll: true });
+      break;
+    }
     case 'cancel-vote': {
       const { vote, counts } = await request(votePath(), 'PUT', { slot: null, lunch: false });
       state.vote = vote;
