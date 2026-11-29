@@ -3,7 +3,7 @@ import {
   accountActions, adminHome, adminMenu, adminShell, appSections, attendanceForm, attendanceRow, attendanceCount, brand, button,
   countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, homeFlows, homeNow, noticeMenu,
   icon, loader, loadingPage, menuIcon, messagePage,
-  guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberNoticesScreen, memberScreen, memberRecordScreen, membersScreen,
+  guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberFilterMenu, memberNoticesScreen, memberRowMenu, memberScreen, emptyMemberFilter, memberRecordScreen, membersScreen,
   memberVoteScreen, noticeForm, noticeScreen, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
   rulesScreen, sharePreview, today, voteRoster, voteShareAction, voteSummary,
 } from './views.mjs';
@@ -95,7 +95,7 @@ const state = {
   period: { year: Number(date.slice(0, 4)), half: Number(date.slice(5, 7)) < 7 ? 1 : 2 },
   progress: [],
   progressGender: 'all',
-  memberGroup: 'all',
+  memberFilter: { ...emptyMemberFilter },
 };
 let busy = false;
 let messageTimer;
@@ -373,7 +373,7 @@ function sectionScreen(voteSaved) {
   if (section === 'members' && state.selectedMember) {
     return memberScreen(state.memberDetail, state.admin.organizers.find(person => person.id === state.selectedMember), state.user.id);
   }
-  if (section === 'members') return membersScreen(state.admin.members, state.admin.organizers, state.user.id, state.memberGroup);
+  if (section === 'members') return membersScreen(state.admin.members, state.admin.organizers, state.user.id, state.memberFilter);
   if (section === 'notices') return noticesScreen(state.admin.notices);
   if (section === 'progress') return progressScreen(state.period.year, state.period.half, state.progress, state.progressRules ?? state.admin.rules, state.progressGender);
   if (section === 'rules') return rulesScreen(state.admin.rules);
@@ -416,7 +416,7 @@ function clearProtectedView() {
   busy = false;
   Object.assign(state, {
     user: null, section: 'home', selectedEvent: null, selectedMember: null, memberDetail: null, selectedNotice: null, eventTab: null, admin: null, upcoming: null, last: null, listing: { events: [], notices: [] },
-    detail: null, event: null, notice: null, vote: null, eligible: false, progress: [], progressGender: 'all', memberGroup: 'all', calendarMonth: null, calendarDate: '', memberCalendar: null,
+    detail: null, event: null, notice: null, vote: null, eligible: false, progress: [], progressGender: 'all', memberFilter: { ...emptyMemberFilter }, calendarMonth: null, calendarDate: '', memberCalendar: null,
   });
   eventSnapshot = null;
   Object.assign(signIn, { name: null, numberStep: false });
@@ -1098,7 +1098,42 @@ async function doAction(action, itemId, tab) {
     case 'new-member':
       await goTo('members', { memberId: 'new' });
       break;
+    // 회원 관리's chips: Staff and 활동 중지 switch; 성별 · 급수 · 나이대 open a short menu of the club's values.
+    case 'toggle-member-filter':
+      state.memberFilter = { ...state.memberFilter, [itemId]: !state.memberFilter[itemId] };
+      render();
+      main.querySelector(`[data-action="toggle-member-filter"][data-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
+      break;
+    case 'member-filter-menu':
+      openDialog({ gender: '성별', grade: '급수', age: '나이대' }[itemId], memberFilterMenu(state.admin.members, itemId, state.memberFilter[itemId]), 'action-menu-dialog');
+      break;
+    case 'set-member-filter': {
+      const [kind, value] = itemId.split(':');
+      state.memberFilter = { ...state.memberFilter, [kind]: value };
+      dialogOpener = null;
+      closeDialog({ instant: true });
+      render();
+      main.querySelector(`[data-action="member-filter-menu"][data-id="${CSS.escape(kind)}"]`)?.focus({ preventScroll: true });
+      break;
+    }
+    // 활동 중지 / 활동으로 되돌리기 from a row's menu, without opening the page.
+    case 'toggle-member-active': {
+      const member = state.admin.members.find(person => person.id === itemId);
+      if (!member) return showSaved('회원 명단이 바뀌어 새로 불러왔어요.');
+      dialogOpener = null;
+      // The changed row stays in sight (a chip could hide it): the filters go back to 전체.
+      state.memberFilter = { ...emptyMemberFilter };
+      await update(`/api/admin/members/${id(itemId)}`, 'PATCH', { active: !member.active },
+        `${member.name}님을 ${member.active ? '활동 중지로' : '활동 회원으로'} 바꿨어요.`);
+      main.querySelector(`.member-row[data-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
+      break;
+    }
     case 'edit-member':
+      // From a row's menu: the menu closes first, so the page is not opened behind it.
+      if (dialog.open) {
+        dialogOpener = null;
+        closeDialog({ instant: true });
+      }
       await goTo('members', { memberId: itemId });
       break;
     case 'reset-member':
@@ -1137,18 +1172,22 @@ async function doAction(action, itemId, tab) {
     case 'grant-organizer': {
       const member = state.admin.members.find(person => person.id === itemId);
       if (!member) return showSaved('회원 명단이 바뀌어 새로 불러왔어요.');
+      dialogOpener = null;
+      state.memberFilter = { ...emptyMemberFilter };
       await update(`/api/admin/organizers/${id(itemId)}`, 'PATCH', { active: true },
         `${member.name}님의 운영 권한을 켰어요. 다음에 모임 화면을 열면 운영 메뉴가 보여요.`);
       // The page redraws with the 운영 권한 on: focus moves to its first action.
-      main.querySelector('[data-action="reset-organizer"]')?.focus({ preventScroll: true });
+      // From a row's menu (no page open), focus goes back to that row.
+      (main.querySelector('[data-action="reset-organizer"]') ?? main.querySelector(`.member-row[data-id="${CSS.escape(itemId)}"]`))?.focus({ preventScroll: true });
       break;
     }
     case 'confirm-remove-organizer': {
       // Focus goes back to that member's row in the redrawn list.
       const name = state.admin.organizers.find(person => person.id === itemId)?.name ?? '';
       dialogOpener = null;
+      state.memberFilter = { ...emptyMemberFilter };
       await update(`/api/admin/organizers/${id(itemId)}`, 'PATCH', { active: false }, `${name}님의 운영 권한을 껐어요.`);
-      main.querySelector('[data-action="grant-organizer"]')?.focus({ preventScroll: true });
+      (main.querySelector('[data-action="grant-organizer"]') ?? main.querySelector(`.member-row[data-id="${CSS.escape(itemId)}"]`))?.focus({ preventScroll: true });
       break;
     }
     case 'copy-invitation':
@@ -1299,13 +1338,13 @@ async function doSubmit(kind, itemId, data, form) {
     }
     case 'member': {
       // A changed member stays in sight: the 걸러 보기 goes back to 전체, so their row (and focus on it) is not hidden.
-      state.memberGroup = 'all';
+      state.memberFilter = { ...emptyMemberFilter };
       const profile = { name: read(data, 'name'), gender: read(data, 'gender'), grade: read(data, 'grade'), memo: read(data, 'memo') };
       if (itemId) {
         const original = {
           name: form.elements.namedItem('name').defaultValue.trim(),
           active: form.querySelector('select[name="active"] option[selected]').value === 'true',
-          gender: form.querySelector('select[name="gender"] option[selected]').value,
+          gender: form.querySelector('select[name="gender"] option[selected]')?.value ?? '',
           grade: form.querySelector('select[name="grade"] option[selected]')?.value ?? '',
           birthYear: form.elements.namedItem('birthYear').defaultValue.trim(),
           memo: form.elements.namedItem('memo').defaultValue.trim(),
@@ -1570,11 +1609,13 @@ document.addEventListener('submit', event => {
 function applyFilter(control) {
   const term = control.value.trim().toLocaleLowerCase('ko-KR');
   const gender = control.dataset.filter === 'progress' ? state.progressGender : 'all';
-  const group = control.dataset.filter === 'members' ? state.memberGroup : 'all';
+  // 회원 관리's chips (views.mjs membersScreen): Staff, 활동 중지, 성별, 급수 and 나이대 all at once.
+  const f = control.dataset.filter === 'members' ? state.memberFilter : null;
+  const member = item => !f || ((!f.staff || item.dataset.staff === 'true') && (!f.inactive || item.dataset.active === 'false')
+    && (!f.gender || item.dataset.gender === f.gender) && (!f.grade || item.dataset.grade === f.grade) && (!f.age || item.dataset.age === f.age));
   let matches = 0;
   for (const item of main.querySelectorAll('[data-search]')) {
-    const visible = (gender === 'all' || item.dataset.gender === gender)
-      && (group === 'all' || item.dataset.group.split(' ').includes(group))
+    const visible = (gender === 'all' || item.dataset.gender === gender) && member(item)
       && item.dataset.search.toLocaleLowerCase('ko-KR').includes(term);
     item.hidden = !visible;
     if (visible) matches++;
@@ -1585,14 +1626,45 @@ function applyFilter(control) {
   if (term) for (const fold of main.querySelectorAll('#attendance details')) fold.open = true;
 }
 
-// 회원 관리's filter chips: the pressed one narrows the list with the name search (applyFilter).
-main.addEventListener('click', event => {
-  const chip = event.target.closest('.filter-chip[data-member-group]');
-  if (!chip) return;
-  state.memberGroup = chip.dataset.memberGroup;
-  for (const other of main.querySelectorAll('.filter-chip[data-member-group]')) other.setAttribute('aria-pressed', String(other === chip));
-  applyFilter(main.querySelector('[data-filter="members"]'));
+// A member row's menu (views.mjs memberRowMenu) on a right click, the menu key, or a long press (500ms, kept still) on a
+// phone. The tap that ends a long press does not also open the page.
+let rowPress = null;
+let pressedRow = null;
+function openMemberMenu(row) {
+  if (dialog.open || busy) return;
+  const member = state.admin?.members.find(person => person.id === row.dataset.id);
+  if (!member) return;
+  dialogOpener = row;
+  openDialog(esc(member.name), memberRowMenu(member, state.admin.organizers.some(person => person.id === member.id), state.user.id), 'action-menu-dialog');
+}
+main.addEventListener('contextmenu', event => {
+  const row = event.target.closest('.member-row');
+  if (!row) return;
+  event.preventDefault();
+  openMemberMenu(row);
 });
+main.addEventListener('pointerdown', event => {
+  const row = event.target.closest('.member-row');
+  if (!row || event.pointerType === 'mouse') return;
+  const start = [event.clientX, event.clientY];
+  // The tap that ends this press is ignored; a later tap is not (the mark clears itself, and on the next press).
+  pressedRow = null;
+  rowPress = { start, timer: setTimeout(() => {
+    pressedRow = row;
+    setTimeout(() => { if (pressedRow === row) pressedRow = null; }, 700);
+    openMemberMenu(row);
+  }, 500) };
+});
+main.addEventListener('pointermove', event => {
+  if (rowPress && Math.hypot(event.clientX - rowPress.start[0], event.clientY - rowPress.start[1]) > 10) clearTimeout(rowPress.timer);
+});
+for (const type of ['pointerup', 'pointercancel']) main.addEventListener(type, () => rowPress && clearTimeout(rowPress.timer));
+main.addEventListener('click', event => {
+  if (!pressedRow || !pressedRow.contains(event.target)) return;
+  pressedRow = null;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
 
 main.addEventListener('change', event => {
   if (!event.target.matches('[data-progress-gender]')) return;

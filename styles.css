@@ -936,9 +936,16 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .role-pill { padding: 0 var(--space-8); border-radius: 6px; background: var(--gray-200); color: var(--ink); font-size: var(--t3); font-weight: 600; line-height: 1.5; }
 /* A member's page (#members/:id): the name as the page's title, room before the form (사용자 결정 2026-11-29). */
 .member-page-title { margin: var(--space-8) 0 var(--space-16); font-size: var(--t1); }
-/* Filter chips (회원 관리): a row of short choices under the search; the pressed one is lime (lime = 고른 것). */
-.filter-chips { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-8); }
-.filter-chip { display: inline-flex; align-items: center; gap: var(--space-4); min-height: var(--touch-target); padding: 0 var(--space-12); border: 1px solid var(--field-line); border-radius: var(--control-radius); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t3); font-weight: 600; cursor: pointer; }
-.filter-chip span { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.filter-chip[aria-pressed="true"] { border-color: var(--ink); background: var(--lime); }
-.filter-chip[aria-pressed="true"] span { color: var(--ink); }
+/* Filter chips (회원 관리, 사용자 지적 2026-11-29: the first ones were too big): 32px to see, 44px to press (the ::before
+   reaches past the chip), one row that scrolls sideways on a phone. Staff and 활동 중지 switch; 성별 · 급수 · 나이대 carry
+   a small caret and open a menu. The pressed one is lime (lime = 고른 것). */
+.filter-chips { display: flex; gap: var(--space-8); margin-top: var(--space-8); padding-block: var(--space-8); overflow-x: auto; scrollbar-width: none; }
+.filter-chip { position: relative; flex: none; display: inline-flex; align-items: center; gap: var(--space-4); min-height: 32px; padding: 0 var(--space-12); border: 1px solid var(--field-line); border-radius: var(--control-radius); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t3); font-weight: 400; white-space: nowrap; cursor: pointer; }
+.filter-chip::before { content: ''; position: absolute; inset: -7px 0; }
+.filter-chip-menu::after { content: ''; width: 6px; height: 6px; margin-left: var(--space-4); border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; }
+.filter-chip[aria-pressed="true"] { border-color: var(--ink); background: var(--lime); font-weight: 600; }
+/* + beside the name search: 회원 추가 no longer takes a row of its own. */
+.search-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); }
+.search-add .btn-icon { width: var(--touch-target); min-height: var(--touch-target); }
+/* A long press opens the row's menu: no text selection or system callout on the way. */
+.member-row { -webkit-touch-callout: none; user-select: none; }

@@ -9,7 +9,8 @@
   let menuClosing = null;
   const toast = document.querySelector('#toast');
   const state = model.load();
-  const ui = {memberQuery:'', memberStatus:'all', statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
+  const emptyMemberFilter = {staff:false, inactive:false, gender:'', grade:'', age:''};
+  const ui = {memberQuery:'', memberFilter:{...emptyMemberFilter}, statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
   // The live menu names (ROLES.md 3단계: worker/public/views.mjs organizerSections) where the demo has the same screen;
   // 반복 설정 is the demo's own (the live club has 모임 규칙 instead).
   const pages = [
@@ -448,7 +449,7 @@
     modal.querySelector('[data-action="close-dialog"]')?.focus();
   }
   function openDialog(type,id,trigger,kind,onDate) {
-    const data = {type,id,kind,onDate};
+    const data = {type,id,kind,onDate,ui};
     modal.innerHTML = type === 'share'
       ? window.clubShare.renderShare(data,state,helpers)
       : window.clubScreens.renderDialog(data,state,helpers);
@@ -558,11 +559,32 @@
     const event = state.events.find(item => item.id === id);
     const openTypes = ['event','notice','repeat','vote','attendance','guest','share','actions'];
     if (action === 'open-member') return routeTo(`members/${id || 'new'}`);
-    // 회원 관리's filter chips (the live membersScreen).
-    if (action === 'member-group') {
-      ui.memberStatus = id;
+    // 회원 관리's chips (the live membersScreen): Staff and 활동 중지 switch; 성별 · 급수 · 나이대 pick from a short menu.
+    if (action === 'toggle-member-filter') {
+      ui.memberFilter = {...ui.memberFilter, [id]: !ui.memberFilter[id]};
       renderPage();
-      return app.querySelector(`.filter-chip[data-id="${id}"]`)?.focus({preventScroll:true});
+      return app.querySelector(`[data-action="toggle-member-filter"][data-id="${id}"]`)?.focus({preventScroll:true});
+    }
+    if (action === 'set-member-filter') {
+      const [kindName, value] = id.split(':');
+      ui.memberFilter = {...ui.memberFilter, [kindName]: value};
+      dialogTrigger = null;
+      modal.close();
+      renderPage();
+      return app.querySelector(`[data-kind="member-filter"][data-id="${kindName}"]`)?.focus({preventScroll:true});
+    }
+    // A row's menu (long press, right click): 운영 권한 and 활동 without opening the member's page.
+    if (action === 'toggle-member-role' || action === 'toggle-member-active') {
+      const found = state.members.find(item => item.id === id);
+      if (!found) return;
+      ui.memberFilter = {...emptyMemberFilter};
+      if (action === 'toggle-member-role') found.role = found.role === '운영진' ? '회원' : '운영진';
+      else found.status = found.status === 'active' ? 'inactive' : 'active';
+      dialogTrigger = null;
+      modal.close();
+      persist(action === 'toggle-member-role' ? `${found.name}님의 운영 권한을 ${found.role === '운영진' ? '켰어요' : '껐어요'}.` : `${found.name}님을 ${found.status === 'active' ? '활동 회원으로' : '활동 중지로'} 바꿨어요.`);
+      renderPage();
+      return app.querySelector(`.member-row[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
     }
     // 더보기 (DESIGN.md 6 UX 점검표 15): a dialog opened from the menu takes its place and gives focus back to 더보기 when
     // it closes; a button that saves closes the menu first (the live app does the same in app.mjs).
@@ -614,7 +636,8 @@
     // 비밀번호 재설정 (the live reset-member): asked once more, then a made-up temporary number. The 연필 that opened 회원 수정
     // gets the focus back however the dialog closes.
     // On the member's page (no dialog behind it) focus comes back to the pressed 비밀번호 재설정.
-    if (action === 'reset-member') return openDialog('reset', id, control);
+    // From a row's menu, focus returns to the row (trigger), not to the menu button the dialog replaces.
+    if (action === 'reset-member') return openDialog('reset', id, trigger);
     if (action === 'confirm-reset-member') {
       const temporary = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
       return openDialog('credential', id, dialogTrigger, temporary);
@@ -882,7 +905,7 @@
       const isNew = !id;
       const member = state.members.find(item => item.id === id) || {id:idFor('member'),joined:today};
       if (isNew) state.members.push(member);
-      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender'),grade:value('grade'),birthYear:Number(value('birthYear')) || null,notes:value('notes')});
+      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender') || (member.gender ?? ''),grade:value('grade'),birthYear:Number(value('birthYear')) || null,notes:value('notes')});
       if (member.status === 'inactive') {
         for (const event of state.events) {
           if (event.capacity && event.date >= today && !event.finalized && event.votes[member.id] && event.votes[member.id] !== 'no') {
@@ -892,7 +915,7 @@
         }
       }
       ui.memberQuery = '';
-      ui.memberStatus = 'all';
+      ui.memberFilter = {...emptyMemberFilter};
       // Back on the list, focus goes to the saved member's row (the live doSubmit member).
       ui.focusMember = member.id;
       target = 'members';
@@ -985,6 +1008,37 @@
       ? app.querySelector(`[data-action="${CSS.escape(action)}"][data-id="${CSS.escape(id)}"]${kind ? `[data-kind="${CSS.escape(kind)}"]` : ':not([data-kind])'}`) : null;
     (dialogTrigger?.isConnected ? dialogTrigger : twin)?.focus({preventScroll:true});
   });
+  // A member row's menu on a right click, the menu key, or a long press (500ms, kept still); the tap that ends a long
+  // press does not also open the page (the live app.mjs openMemberMenu).
+  let rowPress = null;
+  let pressedRow = null;
+  const openMemberMenu = row => { if (!modal.open) openDialog('actions', row.dataset.id, row, 'member'); };
+  app.addEventListener('contextmenu', ev => {
+    const row = ev.target.closest('.member-row');
+    if (!row) return;
+    ev.preventDefault();
+    openMemberMenu(row);
+  });
+  app.addEventListener('pointerdown', ev => {
+    const row = ev.target.closest('.member-row');
+    if (!row || ev.pointerType === 'mouse') return;
+    pressedRow = null;
+    rowPress = {start:[ev.clientX, ev.clientY], timer:setTimeout(() => {
+      pressedRow = row;
+      setTimeout(() => { if (pressedRow === row) pressedRow = null; }, 700);
+      openMemberMenu(row);
+    }, 500)};
+  });
+  app.addEventListener('pointermove', ev => {
+    if (rowPress && Math.hypot(ev.clientX - rowPress.start[0], ev.clientY - rowPress.start[1]) > 10) clearTimeout(rowPress.timer);
+  });
+  for (const type of ['pointerup', 'pointercancel']) app.addEventListener(type, () => rowPress && clearTimeout(rowPress.timer));
+  app.addEventListener('click', ev => {
+    if (!pressedRow || !pressedRow.contains(ev.target)) return;
+    pressedRow = null;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  }, true);
   window.addEventListener('hashchange', () => {
     if (location.hash === '#main-content') return;
     if (modal.open) modal.close();

@@ -1173,6 +1173,8 @@ async function routeAdmin(db, env, url, method, body, user) {
       return json(result);
     }
     if (method === 'POST' && member[2]) {
+      // One's own number changes with 번호 바꾸기, never by a reset (2026-11-29: a self-reset locked the only organiser out).
+      if (member[1] === user.id) throw new ApiError(409, '내 계정은 메뉴의 번호 바꾸기를 써 주세요.');
       const result = await resetMember(env, member[1]);
       await record('member.reset', member[1], () => result.name);
       return json(result);
