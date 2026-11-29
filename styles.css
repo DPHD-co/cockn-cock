@@ -287,6 +287,16 @@ p { line-height: 1.58; }
   border-image: linear-gradient(var(--surface), var(--surface)) fill 0 // 0 100vw;
 }
 .calendar-fold[data-folding] { overflow-y: clip; }
+/* 월 제목 고정 (사용자 요청 2026-11-29): while the calendar is open, its 년·월 row stays under the top bar however far the
+   page scrolls. A sticky row only sticks inside its parent's box, so the open panel and the calendar lend their rows to
+   the page (display: contents) and each row carries the white band itself; while folding, the panel is a box again. */
+.calendar-fold:not([data-folding]), .calendar-fold:not([data-folding]) > .calendar { display: contents; }
+.calendar-fold:not([data-folding]) :is(.calendar-head, .calendar-weekdays, .calendar-days) {
+  background: var(--surface);
+  border-image: linear-gradient(var(--surface), var(--surface)) fill 0 // 0 100vw;
+}
+.calendar-fold:not([data-folding]) .calendar-head { position: sticky; z-index: 3; top: 0; padding-top: var(--space-8); }
+.calendar-fold:not([data-folding]) .calendar-days { padding-bottom: var(--space-12); }
 .calendar, .calendar-toggle { color: var(--neutral-ink); --focus: var(--neutral-ink); }
 .calendar { padding-block: var(--space-8) var(--space-12); }
 .calendar-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
@@ -550,6 +560,7 @@ textarea { min-height: 100px; resize: vertical; }
   .topbar {
     padding-top: env(safe-area-inset-top); position: sticky; top: 0; z-index: 5;
   }
+  .calendar-fold:not([data-folding]) .calendar-head { top: calc(56px + env(safe-area-inset-top)); }
   :is(.topbar-inner, .topbar-sub) { padding-inline: max(var(--space-16), env(safe-area-inset-left)) max(var(--space-16), env(safe-area-inset-right)); }
   /* A floating dark bar of four icons follows the screen; the full menu opens from the top bar's menu button. */
   .tab-bar {
