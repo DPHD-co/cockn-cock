@@ -715,24 +715,26 @@ html.menu-locked body {
   .mobile-navigation[open]::backdrop { animation: menu-dim-in var(--dur-arrive) var(--ease-settle); }
   .mobile-navigation[open] .menu-toggle { animation: menu-toggle-in var(--dur-arrive) var(--ease-settle); }
   .mobile-navigation[open] .menu-icon { animation: menu-icon-in var(--dur-arrive) var(--ease-settle); }
+  /* Closing leaves at once and fades as it goes: the settle curve slows at its end, and the drawer's last dark strip
+     used to linger at the right edge where the menu button is (사용자 지적 2026-11-29); now that strip is already clear. */
   .mobile-navigation.is-closing .menu-panel { animation: menu-slide-out var(--dur-arrive) var(--ease-settle) forwards; }
   .mobile-navigation.is-closing::backdrop { animation: menu-dim-out var(--dur-arrive) var(--ease-settle) forwards; }
   .mobile-navigation.is-closing .menu-toggle { animation: menu-toggle-out var(--dur-arrive) var(--ease-settle) forwards; }
   .mobile-navigation.is-closing .menu-icon { animation: menu-icon-out var(--dur-arrive) var(--ease-settle) forwards; }
 }
 @keyframes menu-slide-in { from { translate: 100% 0; } }
-@keyframes menu-slide-out { to { translate: 100% 0; } }
-@keyframes menu-dim-in { from { opacity: 0; } }
+@keyframes menu-slide-out { to { translate: 100% 0; opacity: 0; } }
 @keyframes menu-dim-out { to { opacity: 0; } }
-@keyframes menu-toggle-in { from { color: var(--ink); } }
 @keyframes menu-toggle-out { to { color: var(--ink); } }
+@keyframes menu-icon-out { to { rotate: 0deg; } }
+@keyframes menu-dim-in { from { opacity: 0; } }
+@keyframes menu-toggle-in { from { color: var(--ink); } }
 @keyframes menu-icon-in { from { rotate: 0deg; } }
 /* The page's mark and name step aside as the drawer comes (사용자 요청 2026-11-29): they slide left and fade with the
    drawer's own timing, and come back as it closes. */
 .topbar-brand { transition: translate var(--dur-arrive) var(--ease-settle), opacity var(--dur-arrive) var(--ease-settle); }
 html:has(.mobile-navigation[open]:not(.is-closing)) .topbar-brand { translate: calc(-1 * var(--space-24)) 0; opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .topbar-brand { transition: none; } }
-@keyframes menu-icon-out { to { rotate: 0deg; } }
 /* 섹션 도착 and 하단 메뉴 (DESIGN.md 6): the new section's blocks come in from the side of the menu picked (next: from the
    right, back: from the left; enter: the first screen rises), a quarter of --dur-quick apart; the lime mark slides from
    the last tab. Only position and opacity move. With reduced motion everything is simply there. */
