@@ -28,11 +28,14 @@ export function memberNameTag(member, escape) {
 
 // TODAY inside the first card of both homes (사용자 결정 2026-11-29): a grey TODAY and today's date with its day of the
 // week, the day of the month bold ("29일 일요일"). It heads today's event card; with nothing on today it is a card of its
-// own: 일정 없음 and a way to the 일정 tab (todayBox). day is today's YYYY-MM-DD (Asia/Seoul).
+// own: 일정 n개 and a way to the 일정 tab (todayBox). With nothing on today there is no card, only one line on the page
+// (사용자 결정 2026-11-29: a card for 일정 없음 alone was too much). That line has no 일정 더 보기: on a 375px phone the
+// two need 342px of 311px, and the tab bar right below already goes to 일정. day is today's YYYY-MM-DD (Asia/Seoul).
 const weekdays = '일월화수목금토';
 export function todayHead(day) {
   return `<p class="today-date"><span class="today-label">TODAY</span> <strong>${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일</strong> ${weekdays[new Date(`${day}T00:00:00Z`).getUTCDay()]}요일</p>`;
 }
 export function todayBox(day, count, more) {
-  return `<section class="today-card" aria-label="오늘 일정">${todayHead(day)}<p class="today-empty">${count ? `일정 ${count}개` : '일정 없음'}</p>${more}</section>`;
+  if (!count) return `<section class="today-line" aria-label="오늘 일정">${todayHead(day).replace('</p>', ' <span class="today-empty">· 일정 없음</span></p>')}</section>`;
+  return `<section class="today-card" aria-label="오늘 일정">${todayHead(day)}<p class="today-empty">일정 ${count}개</p>${more}</section>`;
 }
