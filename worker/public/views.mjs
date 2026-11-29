@@ -1249,7 +1249,8 @@ export function membersScreen(members, organizers = [], me = null, filter = empt
   const rank = member => member.id === me ? 0 : organizerIds.has(member.id) ? 1 : 2;
   const ordered = members.map((member, index) => ({ member, index })).sort((a, b) => rank(a.member) - rank(b.member) || a.index - b.index);
   const year = Number(today().slice(0, 4));
-  const matches = (member, staff) => (!filter.staff || staff) && (!filter.inactive || !member.active)
+  // The 회원 탭 has no 활동 중지 chip: a 활동 중지 filter left on in 회원 관리 does not empty it.
+  const matches = (member, staff) => (!filter.staff || staff) && (people || !filter.inactive || !member.active)
     && (!filter.gender || member.gender === filter.gender) && (!filter.grade || member.grade === filter.grade)
     && (!filter.age || ageBand(member, year) === filter.age);
   // On the name's line: a lime dot before my own name, a grey Staff pill after an organiser's; under it 급수 · 나이 and

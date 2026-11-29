@@ -280,7 +280,7 @@
       const filtered = state.members.filter(member => !people || member.status === 'active').map((member, index) => ({ member, index }))
         .sort((a, b) => rank(a.member) - rank(b.member) || a.index - b.index)
         .map(({ member }) => member)
-        .filter(member => (!f.staff || staff(member)) && (!f.inactive || member.status !== 'active') && (!f.gender || member.gender === f.gender)
+        .filter(member => (!f.staff || staff(member)) && (people || !f.inactive || member.status !== 'active') && (!f.gender || member.gender === f.gender)
           && (!f.grade || member.grade === f.grade) && (!f.age || ageBand(member, year) === f.age) && member.name.toLocaleLowerCase('ko-KR').includes(query));
       const toggle = (key, label) => `<button type="button" class="filter-chip" data-action="toggle-member-filter" data-id="${key}" aria-pressed="${f[key]}">${label}</button>`;
       const choose = kind => {

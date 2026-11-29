@@ -184,7 +184,7 @@ function readHash() {
     }
   });
   // 내 기록's old address (#record) is my own row of the members' 회원 탭 now (views.mjs memberSections).
-  if (section === 'record' && appSections(state.user).some(([name]) => name === 'people')) return { section: 'people', itemId: state.user?.id ?? null, tab: null };
+  if (section === 'record' && appSections(state.user).some(([name]) => name === 'people')) return { section: 'people', itemId: state.user?.id ?? 'me', tab: null };
   if (!appSections(state.user).some(([name]) => name === section)) return { section: 'home', itemId: null, tab: null };
   const item = (section === 'event' || section === 'notices' || section === 'members' || section === 'people') && itemId ? itemId : null;
   return { section, itemId: item, tab: section === 'event' && item && operating(state.user) && sessionTabNames.includes(tab) ? tab : null };
@@ -354,9 +354,14 @@ async function load() {
 // The members' 회원 탭 (worker/api.mjs roster): the list, or one person's 출석 현황. Nothing before sign-in (the tab
 // shows its locked view); a person the club no longer lists opens the list with a line saying so.
 async function loadPeople() {
-  state.roster = null;
-  state.person = null;
-  if (!state.user) return;
+  if (!state.user) {
+    Object.assign(state, { roster: null, person: null });
+    return;
+  }
+  // #people/me (내 기록's old address opened before sign-in) is my own page once signed in.
+  if (state.selectedPerson === 'me') state.selectedPerson = state.user.id;
+  // What was shown stays until the new answer arrives: a failed request leaves the list as it was (goTo restores the
+  // address), and its chips keep working.
   if (!state.selectedPerson) {
     state.roster = await request('/api/roster');
     return;
@@ -390,7 +395,7 @@ function sectionScreen(voteSaved) {
   const month = state.calendarMonth ?? koreanNow().day.slice(0, 7);
   if (section === 'notices' && state.selectedNotice) return noticeScreen(state.notice);
   if (section === 'record') return memberRecordScreen(state.listing, user);
-  if (section === 'people') return state.selectedPerson && state.person ? personScreen(state.person, user) : peopleScreen(state.roster, user, state.memberFilter);
+  if (section === 'people') return user && state.selectedPerson && state.person ? personScreen(state.person, user) : peopleScreen(user ? state.roster : null, user, state.memberFilter);
   if (!operating(user)) {
     if (section === 'event') {
       return state.selectedEvent ? memberVoteScreen(state.event, state.vote, state.eligible, voteSaved, Boolean(user))
@@ -866,7 +871,7 @@ async function doAction(action, itemId, tab) {
       writeHash({ replace: true });
       showMessage('로그아웃했어요.');
       // 로그인 on the page left behind: 내 기록's empty card at any width, else 홈's card on a phone or the sidebar's.
-      (main.querySelector('.member-empty [data-action="sign-in"]')
+      (main.querySelector('.member-empty [data-action="sign-in"]') ?? main.querySelector('.locked-pill')
         ?? main.querySelector(desktopNavigation.matches ? '.sidebar-user[data-action="sign-in"]' : '.member-sign-in [data-action="sign-in"]'))?.focus({ preventScroll: true });
       break;
     // Keep the public screen in place while the member signs in over it.
@@ -1660,7 +1665,7 @@ function applyFilter(control) {
   const gender = control.dataset.filter === 'progress' ? state.progressGender : 'all';
   // 회원 관리's chips (views.mjs membersScreen): Staff, 활동 중지, 성별, 급수 and 나이대 all at once.
   const f = control.dataset.filter === 'members' ? state.memberFilter : null;
-  const member = item => !f || ((!f.staff || item.dataset.staff === 'true') && (!f.inactive || item.dataset.active === 'false')
+  const member = item => !f || ((!f.staff || item.dataset.staff === 'true') && (state.section === 'people' || !f.inactive || item.dataset.active === 'false')
     && (!f.gender || item.dataset.gender === f.gender) && (!f.grade || item.dataset.grade === f.grade) && (!f.age || item.dataset.age === f.age));
   let matches = 0;
   for (const item of main.querySelectorAll('[data-search]')) {

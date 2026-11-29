@@ -66,7 +66,8 @@ export function loadingKind(hash, operating) {
   const [section = '', item = ''] = hash.replace(/^#/, '').split('/');
   if (section === 'notices' && item) return 'notice';
   if (section === 'record') return 'record';
-  if (['members', 'progress', 'rules'].includes(section)) return 'list';
+  if (section === 'people' && item) return 'record';
+  if (['members', 'progress', 'rules', 'people'].includes(section)) return 'list';
   if (operating) return section === 'event' ? (item ? 'event' : 'event-list') : section === 'notices' ? 'list' : 'home';
   return section === 'event' ? (item ? 'member-vote' : 'member-events') : section === 'notices' ? 'member-notices' : 'member-home';
 }

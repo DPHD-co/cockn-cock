@@ -1224,6 +1224,14 @@ test('회원 명단: signed-in members see active members with no memo or creden
   });
   const { member: resting } = await admin.request('/api/admin/members', {method:'POST', expect:201, body:{name:'명단 회원 나', birthday:'19770210'}});
   await admin.request('/api/admin/members/' + resting.id, {method:'PATCH', body:{active:false}});
+  // Today's event, 마무리 confirmed: 명단 회원 가 came (출석, no 인정); the organiser came with a 줄서기 인정.
+  const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const {event: done} = await pastEvent(admin, {...futureEvent(), title:'가상 오늘 운동', date:today, time:'00:00', endTime:'00:30', deadline:today + 'T00:00', open:false});
+  const organizerId = (await admin.request('/api/admin')).organizers[0].id;
+  const attendance = '/api/admin/events/' + done.id + '/attendance/';
+  await admin.request(attendance + kept.id, {method:'PUT', body:{present:true, recognition:null}});
+  await admin.request(attendance + organizerId, {method:'PUT', body:{present:true, recognition:'direct'}});
+  await admin.request('/api/admin/events/' + done.id + '/settlement', {method:'PUT', body:{priorSingles:0, priorTubes:0, remainingSingles:0, courtDonation:0, confirmed:true}});
 
   const visitor = client('203.0.113.40');
   await visitor.request('/api/roster', {expect:401});
@@ -1247,6 +1255,11 @@ test('회원 명단: signed-in members see active members with no memo or creden
   const mine = listing.members.find(row => row.id === kept.id);
   assert.equal(mine.grade, 'B');
   assert.equal(mine.organizer, false);
+  assert.equal(mine.attended, 1, 'this half\'s 출석');
+  assert.equal(mine.periods.reduce((sum, count) => sum + count, 0), 0, '출석 without 인정 is not a 줄서기 인정');
+  const staff = listing.members.find(row => row.id === organizerId);
+  assert.equal(staff.attended, 1);
+  assert.equal(staff.periods.reduce((sum, count) => sum + count, 0), 1);
   assert.ok(listing.members.some(row => row.organizer), 'the organiser is on the list with the 운영 권한 marked');
 
   // The same 줄서기 인정 numbers as the organisers' 반기 집계.
@@ -1263,7 +1276,13 @@ test('회원 명단: signed-in members see active members with no memo or creden
   const organizer = listing.members.find(row => row.organizer);
   const other = await member.request('/api/roster/' + organizer.id);
   assert.deepEqual(Object.keys(other.record.attendance), ['total'], 'someone else\'s 출석 is a total only');
-  for (const marks of other.record.periods) for (const mark of marks) assert.ok(!('date' in mark));
+  const marks = other.record.periods.flat();
+  assert.equal(marks.length, 1, 'the organiser\'s one 인정 is counted');
+  for (const mark of marks) assert.deepEqual(Object.keys(mark), ['kind'], 'someone else\'s 인정 comes without its date');
+  // The organiser reading their own record (an organiser is a member too) sees the date of their 인정.
+  const own = await admin.request('/api/roster/' + organizerId);
+  assert.deepEqual(own.record.periods.flat().map(mark => mark.date), [today], 'my own 인정 keeps its dates');
+  assert.ok(Array.isArray(own.record.attendance.months));
   assert.ok(!JSON.stringify(other).includes('메모'));
   assert.ok(!JSON.stringify(self).includes('880517'));
 
