@@ -356,7 +356,7 @@
     const latest = [...state.notices].sort((a,b) => (a.pinnedAt ?? Infinity) - (b.pinnedAt ?? Infinity) || b.date.localeCompare(a.date)).slice(0,3);
     const wrapups = flows.filter(event => flowFacts(event).stage === 'wrapup').length;
     const summary = flows.length ? `진행 중인 일정 ${flows.length}개${wrapups ? ` · 마무리 전 ${wrapups}개` : ''}` : '진행 중인 일정이 없어요.';
-    return `<div class="home-page">
+    return `<div class="home-page">${window.clubMemberLabel.todayHead(today, state.events.some(event => event.date === today && !event.cancelled))}
       <header class="list-tools"><h1 class="sr-only">운영 홈</h1><p>${summary}</p><button class="btn btn-secondary btn-small" type="button" data-action="open-event">${icon('plus',17)} 새 일정</button></header>
       <div id="home-now">${renderNow(upcoming)}</div>
       <div id="home-flows">${renderFlows(flows, upcoming?.id)}</div>

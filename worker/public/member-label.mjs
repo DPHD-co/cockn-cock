@@ -23,3 +23,10 @@ export function memberNameTag(member, escape) {
   const label = gender ? `<span class="sr-only">, ${genders[gender]}</span>` : '';
   return `<strong class="member-label" data-gender="${gender}">${escape(member.name)}${label}</strong>`;
 }
+
+// TODAY at the top of both homes (사용자 결정 2026-11-29): the day of the month made big ("29일 일정") so today stands out,
+// and "일정이 없습니다" under it when nothing is on today. day is today's YYYY-MM-DD (Asia/Seoul).
+export function todayHead(day, hasEvent) {
+  return `<header class="today-head"><p class="today-label">TODAY</p><h2 class="today-date"><strong>${Number(day.slice(8, 10))}일</strong> 일정</h2>${
+    hasEvent ? '' : '<p class="today-empty">일정이 없습니다</p>'}</header>`;
+}
