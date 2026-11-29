@@ -1219,15 +1219,17 @@ async function doSubmit(kind, itemId, data, form) {
       break;
     }
     case 'member': {
-      const profile = { name: read(data, 'name'), gender: read(data, 'gender'), memo: read(data, 'memo') };
+      const profile = { name: read(data, 'name'), gender: read(data, 'gender'), grade: read(data, 'grade'), memo: read(data, 'memo') };
       if (itemId) {
         const original = {
           name: form.elements.namedItem('name').defaultValue.trim(),
           active: form.elements.namedItem('active').defaultChecked,
           gender: form.querySelector('select[name="gender"] option[selected]').value,
+          grade: form.querySelector('select[name="grade"] option[selected]')?.value ?? '',
+          birthYear: form.elements.namedItem('birthYear').defaultValue.trim(),
           memo: form.elements.namedItem('memo').defaultValue.trim(),
         };
-        const updated = { ...profile, active: data.has('active') };
+        const updated = { ...profile, birthYear: read(data, 'birthYear'), active: data.has('active') };
         const changes = Object.fromEntries(Object.entries(updated).filter(([key, value]) => value !== original[key]));
         if (Object.keys(changes).length) await update(`/api/admin/members/${id(itemId)}`, 'PATCH', changes, '회원 정보를 저장했어요.');
         else closeDialog();
@@ -1371,9 +1373,9 @@ async function run(work, control) {
 // 당일 출석: each row saves on its own, so the next name can be tapped while the previous one is still saving.
 // Only that row and the panel's counts are redrawn; a whole-screen redraw could swallow a tap that is landing.
 const checking = new Set();
-const checkButton = memberId => main.querySelector(`#attendance button[data-action="mark-present"][data-id="${CSS.escape(memberId)}"]`);
+const checkButton = (memberId, action) => main.querySelector(`#attendance button[data-action="${action}"][data-id="${CSS.escape(memberId)}"]`);
 
-function refreshAttendanceRow(person) {
+function refreshAttendanceRow(person, action = 'mark-present') {
   const row = main.querySelector(`#attendance li[data-member="${CSS.escape(person.id)}"]`);
   if (!row) return;
   const { event, roster, guests, settlement } = state.detail;
@@ -1385,25 +1387,42 @@ function refreshAttendanceRow(person) {
   row.replaceWith(fresh);
   const count = main.querySelector('#att-count');
   if (count) count.textContent = attendanceCount(countEvent(roster, guests));
-  if (focusHere) fresh.querySelector('[data-action="mark-present"]')?.focus({ preventScroll: true });
+  if (focusHere) fresh.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
 }
 
-async function markPresent(control, memberId) {
+// 출석 toggles the check-in (unchecking it also clears 콕 2개 and a 직접·대타 줄서기); 콕 2개 and 줄서기 toggle their own
+// mark and check the member in when they turn on.
+function nextAttendance(member, action) {
+  if (action === 'mark-shuttles') {
+    const shuttles = !member.shuttles;
+    return { present: shuttles ? true : member.present, recognition: member.recognition, shuttles,
+      done: shuttles ? '콕 2개를 기록했어요.' : '콕 2개 표시를 취소했어요.' };
+  }
+  if (action === 'mark-line') {
+    const recognition = member.recognition ? null : 'direct';
+    return { present: recognition ? true : member.present, recognition, shuttles: Boolean(member.shuttles),
+      done: recognition ? '줄서기를 기록했어요.' : '줄서기 표시를 취소했어요.' };
+  }
+  const present = member.present === true ? null : true;
+  return { present, recognition: present === null && member.recognition !== 'approved' ? null : member.recognition,
+    shuttles: present === true && Boolean(member.shuttles), done: present ? '출석을 기록했어요.' : '출석 표시를 취소했어요.' };
+}
+
+async function markAttendance(control, memberId, action) {
   const detail = state.detail;
   const member = detail?.roster.find(person => person.id === memberId);
   if (!member || checking.has(memberId)) return;
-  const present = member.present === true ? null : true;
-  const recognition = present === null && member.recognition !== 'approved' ? null : member.recognition;
+  const { present, recognition, shuttles, done } = nextAttendance(member, action);
   checking.add(memberId);
   control.disabled = true;
   // The check answers the tap at once (DESIGN.md 6 UX 점검표 17); the row is redrawn from the saved record after.
-  control.setAttribute('aria-pressed', String(present === true));
+  control.setAttribute('aria-pressed', control.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
   // DESIGN.md 6: a button outside a form shows a thin progress line after 180ms.
-  const pending = setTimeout(() => checkButton(memberId)?.setAttribute('data-pending', ''), 180);
+  const pending = setTimeout(() => checkButton(memberId, action)?.setAttribute('data-pending', ''), 180);
   try {
-    const { attendance } = await request(`${adminEventPath(detail.event.id)}/attendance/${id(memberId)}`, 'PUT', { present, recognition });
+    const { attendance } = await request(`${adminEventPath(detail.event.id)}/attendance/${id(memberId)}`, 'PUT', { present, recognition, shuttles });
     Object.assign(member, attendance);
-    showMessage(`${member.name} ${present ? '출석을 기록했어요.' : '출석 표시를 취소했어요.'}`);
+    showMessage(`${member.name} ${done}`);
   } catch (error) {
     if (error.name === 'AbortError') return;
     if (error.status === 401 && state.user) return loginExpired();
@@ -1411,7 +1430,7 @@ async function markPresent(control, memberId) {
   } finally {
     clearTimeout(pending);
     checking.delete(memberId);
-    if (state.detail === detail) refreshAttendanceRow(member);
+    if (state.detail === detail) refreshAttendanceRow(member, action);
   }
 }
 
@@ -1445,8 +1464,8 @@ document.addEventListener('click', event => {
   }
   if (!control) return;
   const { action, id: itemId, tab } = control.dataset;
-  if (action === 'mark-present') {
-    void markPresent(control, itemId);
+  if (action === 'mark-present' || action === 'mark-shuttles' || action === 'mark-line') {
+    void markAttendance(control, itemId, action);
     return;
   }
   void run(() => {

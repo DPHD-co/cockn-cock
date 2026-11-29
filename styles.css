@@ -227,19 +227,23 @@ p { line-height: 1.58; }
 .att .search-field { flex: 1; }
 .att .search-field input { width: 100%; }
 .att-list { margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--line); }
-.att-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+/* 당일 출석 (사용자 결정 2026-11-29): the name on top, then 출석 · 콕 2개 · 줄서기 as three equal buttons of one tap each and
+   상세 at the end. A pressed button takes a black edge and the filled round check, as the vote's answer rows do. */
+.att-list li { display: grid; gap: var(--space-8); padding-block: var(--space-12); }
 .att-list li + li { border-top: 1px solid var(--line); }
 .att-list li[hidden], .att[data-only] .att-list li[data-selected="true"] { display: none; }
-.att-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: 60px; padding: var(--space-8) var(--space-8) var(--space-8) 0; border: 0; border-radius: 8px; background: none; text-align: left; }
-.att-row > span:first-child { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
-.att-row strong { font-size: var(--t3); transition: color var(--dur-quick); }
-.att-row small { color: var(--muted); font-size: var(--t3); }
-.att-row:disabled { cursor: default; }
+.att-name { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.att-name small { color: var(--muted); font-size: var(--t3); }
+.att-marks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--space-8); align-items: center; }
+.att-mark { display: flex; align-items: center; justify-content: center; gap: var(--space-8); min-width: 0; min-height: 48px; padding: var(--space-8); border: 1px solid var(--field-line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: var(--t3); font-weight: 600; white-space: nowrap; transition: border-color var(--dur-quick); }
+.att-mark[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.att-mark:disabled { cursor: default; }
 .att-check { position: relative; display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 2px solid var(--field-line); border-radius: 50%; background: var(--surface); overflow: hidden; transition: border-color var(--dur-quick) linear; }
-.att-row[aria-pressed="true"] .att-check { border-color: var(--court); }
+.att-mark .att-check { width: 24px; height: 24px; }
+.att-mark[aria-pressed="true"] .att-check { border-color: var(--court); }
 .att-foot { position: sticky; z-index: 2; bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 52px; margin-top: var(--space-12); padding: var(--space-4) var(--space-8) var(--space-4) var(--space-16); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-variant-numeric: tabular-nums; }
 .att-foot .btn[aria-pressed="true"] { background: var(--accent-soft); }
-@media (hover: hover) { .att-row:not(:disabled):hover strong:not(.member-label) { color: var(--court); } }
+@media (hover: hover) { .att-mark:not(:disabled):hover { border-color: var(--ink); } }
 .att-actions { margin-top: var(--space-12); }
 /* 마무리 and 게스트 (단순화 7): the numbers as one line and the form on the page, as 참석 투표; guests are rows like the
    회원 명단. A state is a word: plain, --court 600 when it asks for something, --muted when it is the usual. */
@@ -730,8 +734,8 @@ html.menu-locked body {
   .calendar-days[data-slide="back"] { --view-entry: -24px 0; }
   .tab-bar[data-slide] .tab-bar-mark { animation: tab-mark-slide var(--dur-arrive) var(--ease-settle); }
   /* 당일 출석 (가상 체험, which redraws the row): the check just made fills and is drawn once, as the live transition. */
-  .att-row[data-just] .att-check::before { animation: att-fill var(--dur-arrive) var(--ease-settle) backwards; }
-  .att-row[data-just] .att-check::after { animation: att-draw var(--dur-quick) ease-out calc(var(--dur-quick) * .75) backwards; }
+  .att-mark[data-just] .att-check::before { animation: att-fill var(--dur-arrive) var(--ease-settle) backwards; }
+  .att-mark[data-just] .att-check::after { animation: att-draw var(--dur-quick) ease-out calc(var(--dur-quick) * .75) backwards; }
   /* 지금 할 일: the bar fills once, as the card arrives (not on the 15-second refresh, which omits data-fresh). */
   .now-card[data-fresh] .now-meter rect { transform-box: fill-box; transform-origin: left; animation: meter-grow var(--dur-arrive) var(--ease-settle) calc(var(--dur-quick) / 2) backwards; }
 }

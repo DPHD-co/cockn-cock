@@ -702,7 +702,19 @@
       if (value === 'present' || value === 'absent') event.attendance[member] = value;
       else delete event.attendance[member];
       if (value !== 'present' && event.recognized[member] !== 'approved') delete event.recognized[member];
-      ui.justChecked = value === 'present' ? member : null;
+      if (value !== 'present') delete event.shuttles?.[member];
+      ui.justChecked = value === 'present' ? `${member}:${action}` : null;
+      if (!model.save(state)) showToast('브라우저 저장 공간을 사용할 수 없어요.');
+    } else if ((action === 'mark-shuttles' || action === 'mark-line') && event.date <= today && !event.finalized && event.roster.includes(member)) {
+      // 콕 2개 and 줄서기 (the live markAttendance): each toggles its own mark and checks the member in when it turns on.
+      event.shuttles ??= {};
+      const marks = action === 'mark-shuttles' ? event.shuttles : event.recognized;
+      if (marks[member]) delete marks[member];
+      else {
+        marks[member] = action === 'mark-shuttles' ? true : 'direct';
+        event.attendance[member] = 'present';
+      }
+      ui.justChecked = marks[member] ? `${member}:${action}` : null;
       if (!model.save(state)) showToast('브라우저 저장 공간을 사용할 수 없어요.');
     } else if (action === 'mark-pending-absent' && event.date <= today && !event.finalized) {
       for (const id of event.roster) {
@@ -848,7 +860,7 @@
       const isNew = !id;
       const member = state.members.find(item => item.id === id) || {id:idFor('member'),joined:today};
       if (isNew) state.members.push(member);
-      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender'),notes:value('notes')});
+      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender'),grade:value('grade'),birthYear:Number(value('birthYear')) || null,notes:value('notes')});
       if (member.status === 'inactive') {
         for (const event of state.events) {
           if (event.capacity && event.date >= today && !event.finalized && event.votes[member.id] && event.votes[member.id] !== 'no') {
@@ -905,6 +917,7 @@
       const recognition = value('recognition');
       if (status === 'present' || status === 'absent') event.attendance[member] = status;
       else delete event.attendance[member];
+      if (status !== 'present') delete event.shuttles?.[member];
       if (recognition === 'approved' || (['direct','substitute'].includes(recognition) && status === 'present')) event.recognized[member] = recognition;
       else delete event.recognized[member];
       message = '출석 기록을 저장했어요.';

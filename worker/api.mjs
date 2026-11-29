@@ -224,9 +224,27 @@ function serializeMember(row) {
 }
 
 async function memberProfile(db, club, id) {
-  const row = await sql(db, 'SELECT id, name, active, gender, memo FROM members WHERE id = ? AND club_id = ?', id, club).first();
+  const row = await sql(db, 'SELECT id, name, active, gender, memo, grade, birth_year FROM members WHERE id = ? AND club_id = ?', id, club).first();
   if (!row) missing();
-  return { member: { ...serializeMember(row), gender: row.gender, memo: row.memo } };
+  return { member: { ...serializeMember(row), gender: row.gender, memo: row.memo, grade: row.grade, birthYear: row.birth_year } };
+}
+
+// 급수 and 출생연도 (migrations/0015): '' clears either.
+const memberGrades = ['', 'S', 'A', 'B', 'C', 'D', 'E', 'F'];
+function memberGrade(value) {
+  if (!memberGrades.includes(value)) bad('급수를 확인해 주세요.');
+  return value;
+}
+function memberBirthYear(value) {
+  if (value === '' || value === null) return null;
+  const year = Number(value);
+  if (!Number.isInteger(year) || year < 1900 || year > Number(kstToday().slice(0, 4))) bad('출생연도를 네 자리로 확인해 주세요.');
+  return year;
+}
+// The year in a member's six birthday digits: 20yy unless that would make them younger than ten, else 19yy.
+function birthYearOf(digits) {
+  const yy = Number(digits.slice(0, 2));
+  return Number(kstToday().slice(0, 4)) - (2000 + yy) >= 10 ? 2000 + yy : 1900 + yy;
 }
 
 function serializeGuest(row) {
@@ -472,7 +490,7 @@ async function memberVote(db, club, method, id, user, body = {}) {
 
 async function listAdmin(db, club) {
   const [members, events, notices] = await db.batch([
-    sql(db, 'SELECT id, name, active, gender FROM members WHERE club_id = ? ORDER BY active DESC, name, id', club),
+    sql(db, 'SELECT id, name, active, gender, grade, birth_year FROM members WHERE club_id = ? ORDER BY active DESC, name, id', club),
     // settled and waiting are for the organisers' screens only (the session picker, the 운영 홈 일정 흐름 of FLOW.md):
     // waiting counts active members on the roster without an answer, as the 운영 홈 counts 미응답. serializeEvent
     // stays shared with the member screens.
@@ -486,7 +504,7 @@ async function listAdmin(db, club) {
       ORDER BY pinned_at IS NULL, pinned_at, date DESC, rowid DESC`, club)
   ]);
   return {
-    members: members.results.map(row => ({ ...serializeMember(row), gender: row.gender })),
+    members: members.results.map(row => ({ ...serializeMember(row), gender: row.gender, grade: row.grade, birthYear: row.birth_year })),
     events: events.results.map(row => ({ ...serializeEvent(row), settled: Boolean(row.settled), waiting: row.waiting })),
     notices: notices.results.map(serializeNotice),
     rules: await readRules(db, club)
@@ -499,6 +517,7 @@ async function addMember(env, body) {
   const birthday = parseBirthday(body.birthday);
   const gender = body.gender === undefined ? '' : memberGender(body.gender);
   const memo = body.memo === undefined ? '' : text(body.memo, '회원 메모', 500, true);
+  const grade = body.grade === undefined ? '' : memberGrade(body.grade);
   const candidates = await membersNamed(env, name);
   // Organisers are members too, so this also keeps a new member from an organiser's login (ROLES.md).
   if ((await matchingCredentials(env, candidates, birthday, true)).length) {
@@ -508,13 +527,14 @@ async function addMember(env, body) {
   const id = crypto.randomUUID();
   const [insert] = await db.batch([
     sql(db, `
-      INSERT INTO members (id, club_id, name, credential_salt, credential_hash, credential_version, gender, memo)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?
+      INSERT INTO members (id, club_id, name, credential_salt, credential_hash, credential_version, gender, memo, grade, birth_year)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       WHERE NOT EXISTS (
         SELECT 1 FROM members WHERE club_id = ? AND ${sameName('name')} IN (?, ?)
           AND credential_version NOT IN (SELECT value FROM json_each(?))
       )
-    `, id, club, name, salt, hash, version, gender, memo, club, spaceless(name), spaceless(name.normalize('NFD')),
+    `, id, club, name, salt, hash, version, gender, memo, grade,
+    /^\d{4}-?\d{2}-?\d{2}$/.test(body.birthday) ? Number(body.birthday.slice(0, 4)) : birthYearOf(birthday), club, spaceless(name), spaceless(name.normalize('NFD')),
     JSON.stringify(candidates.map(row => row.credential_version))),
     rosterOpenEvents(db, club, id)
   ]);
@@ -528,12 +548,15 @@ async function updateMember(env, id, body) {
   const active = body.active === undefined ? null : +boolean(body.active, '활동 상태');
   const gender = body.gender === undefined ? null : memberGender(body.gender);
   const memo = body.memo === undefined ? null : text(body.memo, '회원 메모', 500, true);
+  const grade = body.grade === undefined ? null : memberGrade(body.grade);
+  const birthYear = body.birthYear === undefined ? undefined : memberBirthYear(body.birthYear);
   // PINs are stored hashed, so a rename cannot be compared with them; a name and credential shared by two members
   // is refused at sign-in instead (auth.mjs login).
   const statements = [sql(db, `
     UPDATE members SET name = COALESCE(?,name), active = COALESCE(?,active),
-      gender = COALESCE(?,gender), memo = COALESCE(?,memo) WHERE id = ? AND club_id = ?
-  `, name, active, gender, memo, id, club)];
+      gender = COALESCE(?,gender), memo = COALESCE(?,memo), grade = COALESCE(?,grade),
+      birth_year = CASE WHEN ? THEN ? ELSE birth_year END WHERE id = ? AND club_id = ?
+  `, name, active, gender, memo, grade, +(birthYear !== undefined), birthYear ?? null, id, club)];
   if (active === 0) statements.push(sql(db, `
     DELETE FROM sessions WHERE member_id = ?
       AND EXISTS (SELECT 1 FROM members WHERE id = ? AND club_id = ? AND active = 0)
@@ -663,7 +686,7 @@ async function eventDetails(db, club, id) {
   const [event, roster, guests, settlement, previous] = await db.batch([
     sql(db, `SELECT ${eventFields}, pinned_at, cancelled_at, vote_closed_at FROM events WHERE id = ? AND club_id = ?`, id, club),
     sql(db, `
-      SELECT m.id, m.name, m.active, m.gender, v.slot, v.lunch, a.present, a.recognition,
+      SELECT m.id, m.name, m.active, m.gender, v.slot, v.lunch, a.present, a.recognition, a.shuttles,
         ${waitingPosition('v', 'e')} AS waiting_position
       FROM roster r JOIN members m ON r.member_id = m.id JOIN events e ON e.id = r.event_id
       LEFT JOIN votes v ON v.event_id = r.event_id AND v.member_id = r.member_id
@@ -688,7 +711,7 @@ async function eventDetails(db, club, id) {
     carryStock: carry ? { shuttles: closingShuttles(carry), date: carry.date, time: carry.time } : null,
     roster: roster.results.map(row => ({
       id: row.id, name: row.name, active: Boolean(row.active), gender: row.gender, slot: row.slot, lunch: Boolean(row.lunch),
-      present: row.present === null ? null : Boolean(row.present), recognition: row.recognition,
+      present: row.present === null ? null : Boolean(row.present), recognition: row.recognition, shuttles: Boolean(row.shuttles),
       ...(row.waiting_position != null && { waitingPosition: row.waiting_position })
     })),
     guests: guests.results.map(serializeGuest),
@@ -725,25 +748,32 @@ function lockedSettlement() {
   throw new ApiError(409, '마무리 확정을 해제한 뒤 기록을 바꿔 주세요.');
 }
 
+// shuttles (콕 2개) is optional: a request without it (the 출석 상세 form, an app opened before it existed) keeps what was
+// recorded, except that it goes with the check-in, so it clears when the member is no longer marked present.
 async function setAttendance(db, club, id, memberId, body) {
-  const { present, recognition } = body;
+  const { present, recognition, shuttles } = body;
   if ((present !== null && typeof present !== 'boolean') ||
-    (recognition !== null && !markKinds.includes(recognition))) {
+    (recognition !== null && !markKinds.includes(recognition)) ||
+    (shuttles !== undefined && typeof shuttles !== 'boolean')) {
     bad('출석과 별도 인정 상태를 확인해 주세요.');
   }
   if ((recognition === 'direct' || recognition === 'substitute') && present !== true) {
     bad('직접·대타 인정은 당일 출석으로 표시한 뒤 선택해 주세요.');
   }
+  if (shuttles === true && present !== true) bad('콕 2개는 당일 출석으로 표시한 뒤 체크해 주세요.');
   await ensureRoster(db, club, id, memberId);
-  const result = await sql(db, `
-    INSERT INTO attendance (event_id, member_id, present, recognition)
-    SELECT ?, ?, ?, ?
+  const given = shuttles === undefined ? null : +shuttles;
+  const [result, saved] = await db.batch([sql(db, `
+    INSERT INTO attendance (event_id, member_id, present, recognition, shuttles)
+    SELECT ?, ?, ?, ?, ?
     WHERE NOT EXISTS (SELECT 1 FROM settlements WHERE event_id = ? AND confirmed = 1)
     ON CONFLICT (event_id, member_id)
-    DO UPDATE SET present=excluded.present, recognition=excluded.recognition
-  `, id, memberId, present === null ? null : +present, recognition, id).run();
+    DO UPDATE SET present=excluded.present, recognition=excluded.recognition,
+      shuttles=CASE WHEN excluded.present = 1 THEN COALESCE(?, attendance.shuttles) ELSE 0 END
+  `, id, memberId, present === null ? null : +present, recognition, present === true ? given ?? 0 : 0, id, given),
+    sql(db, 'SELECT shuttles FROM attendance WHERE event_id = ? AND member_id = ?', id, memberId)]);
   if (!result.meta.changes) lockedSettlement();
-  return { attendance: { present, recognition } };
+  return { attendance: { present, recognition, shuttles: Boolean(saved.results[0]?.shuttles) } };
 }
 
 async function setGuest(db, club, eventId, body) {
@@ -1134,7 +1164,8 @@ async function routeAdmin(db, env, url, method, body, user) {
     if (method === 'PATCH' && !member[2]) {
       const result = await updateMember(env, member[1], body);
       const change = [body.name !== undefined && '이름', body.active !== undefined && (body.active ? '다시 활동' : '활동 중지'),
-        body.gender !== undefined && '성별', body.memo !== undefined && '메모'].filter(Boolean);
+        body.gender !== undefined && '성별', body.memo !== undefined && '메모', body.grade !== undefined && '급수',
+        body.birthYear !== undefined && '출생연도'].filter(Boolean);
       await record('member.update', member[1], () => `${result.member.name}${change.length ? ' · ' + change.join(', ') : ''}`);
       return json(result);
     }
@@ -1169,9 +1200,9 @@ async function routeAdmin(db, env, url, method, body, user) {
   }
   if (resource === 'attendance' && memberId && method === 'PUT') {
     const result = await setAttendance(db, club, id, memberId, body);
-    const { present, recognition } = result.attendance;
+    const { present, recognition, shuttles } = result.attendance;
     await record('attendance.set', memberId, async () => `${await eventLabel(db, club, id)} · ${await memberLabel(db, club, memberId)} · ${
-      present === true ? '출석' : present === false ? '불참' : '미확인'}${recognition ? ` (${markWords[recognition]} 인정)` : ''}`);
+      present === true ? '출석' : present === false ? '불참' : '미확인'}${shuttles ? ' · 콕 2개' : ''}${recognition ? ` (${markWords[recognition]} 인정)` : ''}`);
     return json(result);
   }
   if (resource === 'votes' && memberId && method === 'PUT') {
