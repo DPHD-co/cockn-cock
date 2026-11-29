@@ -12,10 +12,10 @@ export function gradeChoices() {
   return [['', '미기재'], ...grades.map(grade => [grade, `${grade}급`])];
 }
 
-// What the 회원 명단 says under a name: 급수 and age, as the club writes them ("B급 · 46세"). The age is this year minus
-// the year of birth (연 나이), since only the year is kept (migrations/0015).
+// What the 회원 명단 and a member's page say under a name: age, 급수 and 소속, in that order (사용자 결정 2026-11-29,
+// "46세 · B급 · 썬콕"). The age is this year minus the year of birth (연 나이).
 export function memberFacts(member, year) {
-  return [member.grade ? `${member.grade}급` : '', member.birthYear ? `${year - member.birthYear}세` : ''].filter(Boolean);
+  return [member.birthYear ? `${year - member.birthYear}세` : '', member.grade ? `${member.grade}급` : '', member.affiliation ?? ''].filter(Boolean);
 }
 
 // 성별은 이름표 모양으로만 보인다(사용자 결정 2026-11-27, 색은 2026-11-28): 남성 회색 면·여성 진회색 테두리·기타 점선,

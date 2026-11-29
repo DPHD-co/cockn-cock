@@ -465,6 +465,8 @@
   color: var(--ink);
   font-size: var(--t3);
   line-height: 1.65;
+  /* Between words, not inside one (the 공지 list does the same, 사용자 지적 2026-11-29). */
+  word-break: keep-all;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -721,12 +723,15 @@
    one short stroke going down to the right; the label sits just under the line, right of that stroke. Quiet (사용자 지적
    2026-11-29: the word sat too far below the line and read too loud): grey, regular weight, a thinner, shorter stroke.
    The word starts a step further right than the stroke's end (사용자 지적 2026-11-29), and every 뒤로 in the club uses
-   this one mark — the members' pages and the organisers' 일정 상세 alike (a link or a button). */
-.member-back { position: relative; display: inline-flex; align-items: flex-start; width: fit-content; min-height: var(--touch-target); padding: var(--space-16) 0 0 var(--space-24); border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--t3); font-weight: 400; line-height: 1.2; text-decoration: none; cursor: pointer; }
-.member-back::before, .member-back::after { content: ''; position: absolute; top: 12px; left: 0; height: 1px; background: currentColor; }
+   this one mark — the members' pages and the organisers' 일정 상세 alike (a link or a button).
+   A step lower again (사용자 지적 2026-11-29: size and depth of colour both one step down): the strokes in the lighter grey
+   (--gray-500, 4.35:1 on --paper, enough for a mark), a shorter stroke and a smaller indent. The word stays 16px in
+   --muted (7:1): 16px is the smallest letter and 7:1 the grey for the club's eyes (DESIGN.md 1·2). */
+.member-back { position: relative; display: inline-flex; align-items: flex-start; width: fit-content; min-height: var(--touch-target); padding: var(--space-12) 0 0 var(--space-16); border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--t3); font-weight: 400; line-height: 1.2; text-decoration: none; cursor: pointer; }
+.member-back::before, .member-back::after { content: ''; position: absolute; top: 8px; left: 0; height: 1px; background: var(--gray-500); }
 .member-back::before { right: 0; }
-.member-back::after { width: 16px; transform-origin: 0 50%; rotate: 37deg; }
-@media (hover: hover) { .member-back:hover { color: var(--ink); } }
+.member-back::after { width: 12px; transform-origin: 0 50%; rotate: 37deg; }
+@media (hover: hover) { .member-back:hover { color: var(--ink); } .member-back:hover::before, .member-back:hover::after { background: currentColor; } }
 .public-receipt strong { margin-left: var(--space-4); }
 .member-confirmed { margin-left: var(--space-8); color: var(--court); font-weight: 600; }
 .public-status strong { display: block; }

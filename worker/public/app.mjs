@@ -1048,6 +1048,7 @@ async function doAction(action, itemId, tab) {
     }
     case 'copy-notice-link':
       await copy(shareLink('notice', itemId), '공지 링크를 복사했어요. 카톡 단체방에 붙여 넣으세요.');
+      if (dialog.classList.contains('action-menu-dialog')) closeDialog();
       break;
     // 상단 고정 (FLOW.md 5): three events and three notices at most; a fourth asks before letting go of the oldest.
     case 'pin-event':
