@@ -268,9 +268,9 @@
       <${heading} id="${id}"${heading === 'h1' ? ' tabindex="-1"' : ''}>${title}</${heading}>${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : `<p class="public-form-note">${empty}</p>`}</div></section>`;
     const nextCard = event => {
       const { action, primary, note } = eventState(event);
-      const kind = event.cancelled ? '취소된 일정' : event.canVote ? '참석 투표' : event.date === helpers.flowNow.day ? '오늘 일정' : '다음 일정';
+      const kind = event.cancelled ? '취소된 일정' : event.canVote ? '참석 투표' : event.date === helpers.flowNow.day ? '' : '다음 일정';
       return `<article class="public-share-card member-next" aria-labelledby="member-next-title">
-        <header class="public-story-head share-art--vote">${decoration()}<span class="public-share-type">${kind}${helpers.pinMark(event)}</span>
+        <header class="public-story-head share-art--vote">${decoration()}${kind || event.pinnedAt ? `<span class="public-share-type">${kind}${helpers.pinMark(event)}</span>` : ''}
           <h2 id="member-next-title" class="public-title">${escape(event.title)}</h2><time datetime="${escape(event.date)}">${escape(when(event))}</time></header>
         <div class="public-share-content">
           <dl class="public-event-facts"><div><dt>장소</dt><dd>${escape(event.place)}</dd></div><div><dt>투표 마감</dt><dd>${escape(deadline(event))}</dd></div></dl>${countsBlock(event, escape)}
@@ -320,7 +320,9 @@
     const [next, ...others] = events;
     const waiting = others.filter(window.clubFlow.awaitingVote);
     const later = others.filter(event => !window.clubFlow.awaitingVote(event));
+    const day = helpers.flowNow.day;
     return memberPage(`<h1 class="sr-only" tabindex="-1">썬콕19 모임 홈</h1>
+      ${window.clubMemberLabel.todayHead(day, state.events.some(event => event.date === day && !event.cancelled))}
       ${next ? nextCard(next) : noNextCard()}
       ${waiting.length ? listCard('member-waiting', `응답할 투표 ${waiting.length}개`, waiting.map(eventRow), '') : ''}
       ${later.length ? listCard('member-events', '이후 일정', later.map(eventRow), '') : ''}
