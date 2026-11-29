@@ -314,8 +314,10 @@ function capacityInfo(event, counts = event.counts) {
   return `정원 ${event.capacity}명${counts ? ` · 확정 ${confirmed}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}` : ''}`;
 }
 
-export function memberVoteScreen(event, vote, eligible, voteSaved = false, signedIn = true) {
-  return memberPage(voteCard(event, vote, eligible, voteSaved, signedIn), { back: ['event', '일정'] });
+// staff: an organiser who came by the 카톡 link (#vote/:id) sees what members see, and under it the way to the 운영 화면.
+export function memberVoteScreen(event, vote, eligible, voteSaved = false, signedIn = true, { staff = false } = {}) {
+  return memberPage(voteCard(event, vote, eligible, voteSaved, signedIn)
+    + (staff ? `<p class="vote-staff"><a href="#event/${encodeURIComponent(event.id)}">운영 화면에서 보기</a></p>` : ''), { back: ['event', '일정'] });
 }
 
 // One vote as in 카카오톡 투표: the vote screen, and the 홈's first card (사용자 요청 2026-11-29: the home shows the vote
@@ -714,11 +716,13 @@ function sidebarAccount(user) {
 
 export function adminShell(section, contents, club, user, hasEvent = false) {
   const sections = appSections(user);
-  const title = sections.find(([name]) => name === section)?.[1] ?? sections[0][1];
+  // The members' vote opened from a 카톡 link (#vote/:id) is part of 일정 for the menus.
+  const menu = section === 'vote' ? 'event' : section;
+  const title = sections.find(([name]) => name === menu)?.[1] ?? sections[0][1];
   const schedule = section === 'event' && operating(user);
   const eventDetail = schedule && hasEvent;
   return `<div class="admin-app">
-    <aside class="sidebar">${brand(club)}${adminMenu(section, user)}
+    <aside class="sidebar">${brand(club)}${adminMenu(menu, user)}
       <div class="sidebar-footer">${sidebarAccount(user)}</div>
     </aside>
     <div class="main-shell${schedule ? ' schedule-shell' : ''}">
@@ -731,7 +735,7 @@ export function adminShell(section, contents, club, user, hasEvent = false) {
         ${hasEvent ? '' : button(`${icon('plus', 16)} 새 일정`, 'new-event', { css: 'text' })}
       </div>` : ''}
       <main class="main-content admin-content" id="main-content" tabindex="-1">${contents}</main>
-      ${adminTabBar(section, user)}
+      ${adminTabBar(menu, user)}
     </div>
   </div>`;
 }
