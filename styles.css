@@ -247,7 +247,6 @@ p { line-height: 1.58; }
 .guest-list { margin-top: var(--space-24); }
 .guest-list > .form-note { margin: var(--space-8) 0 0; }
 /* 운영진 (단순화 8): name and state on the left, 번호 재발급 · 해지 on the right of the row. */
-.organizer-list { margin-top: var(--space-16); }
 .name-actions { display: flex; flex: none; gap: var(--space-2); margin-right: calc(-1 * var(--space-8)); }
 .name-list .name-actions .btn { margin-right: 0; }
 /* 표 (단순화 8): no panel around a table, a line above and below it like the row lists. */
@@ -930,3 +929,6 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .today-date strong { color: var(--ink); font-weight: 600; }
 .today-empty { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--t3); }
 .today-card .today-more { min-height: var(--touch-target); margin: var(--space-4) 0 calc(-1 * var(--space-8)); padding-inline: 0; color: var(--ink); font-size: var(--t3); font-weight: 600; display: inline-flex; align-items: center; text-decoration: none; }
+/* 회원 관리: "나" beside my own name, the one lime mark in the list (lime = 지금·고른 것; 사용자 결정 2026-11-29). */
+.me-row { display: flex; align-items: center; gap: var(--space-8); }
+.me-mark { display: inline-flex; align-items: center; padding: 0 var(--space-8); border-radius: 6px; background: var(--lime); color: var(--ink); font-size: var(--t3); font-weight: 700; line-height: 1.5; vertical-align: middle; }

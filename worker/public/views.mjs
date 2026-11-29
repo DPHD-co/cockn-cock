@@ -549,7 +549,9 @@ export function memberRecordScreen({ record }, user = null) {
     <span class="member-empty-mark">${icon('user', 28)}</span><h1 id="member-empty-title" class="sr-only" tabindex="-1">내 기록</h1>
     <p>로그인하면 내 출석과 줄서기 기록을 볼 수 있어요.</p>
     <button type="button" class="share-button share-button--primary" data-action="sign-in">로그인</button></section>`);
-  return memberPage(recordCard(record) + pinCard(user));
+  // 로그아웃 at the very bottom (사용자 요청 2026-11-29: the menu's own was hard to find from the member screens).
+  return memberPage(recordCard(record) + pinCard(user)
+    + '<div class="member-logout"><button type="button" class="share-button share-button--secondary" data-action="logout">로그아웃</button></div>');
 }
 
 export function loginForm(name, numberStep) {
@@ -1171,20 +1173,6 @@ export function reportText(detail, clubName) {
   ].filter(Boolean).join('\n');
 }
 
-// 운영진 (단순화 8): a row a person like the 게스트 list, the state in words under the name, the two actions at the right.
-function organizersPanel(organizers, me) {
-  const rows = organizers.map(organizer => {
-    const self = organizer.id === me;
-    const state = self ? word('나') : organizer.mustChange ? word('자기 번호 정하기 전', 'due') : word('사용 중', 'quiet');
-    const actions = self ? '' : `<div class="name-actions">${button('번호 재발급', 'reset-organizer', { id: organizer.id, css: 'text small', label: `${organizer.name} 번호 재발급` })}
-      ${button('해지', 'remove-organizer', { id: organizer.id, css: 'text small', label: `${organizer.name} 해지` })}</div>`;
-    return `<li><span><strong>${esc(organizer.name)}</strong><small>${state}</small></span>${actions}</li>`;
-  });
-  return `<section id="organizers" class="home-list organizer-list" aria-labelledby="organizers-title"><header class="list-tools"><h2 id="organizers-title">운영진 ${organizers.length}명</h2>
-      ${button(`${icon('plus', 16)} 운영진 추가`, 'new-organizer', { css: 'secondary small' })}</header>
-    ${rows.length ? `<ul class="name-list">${rows.join('')}</ul>` : '<p class="muted home-empty">운영진이 없습니다.</p>'}</section>`;
-}
-
 // 운영진 추가 (ROLES.md 2단계): someone on the 회원 명단 (candidates: active, without the 운영 권한) keeps their account
 // and number; only someone not on it is added by name with a temporary number.
 export function organizerForm(candidates = []) {
@@ -1198,20 +1186,46 @@ export function organizerForm(candidates = []) {
     + issue;
 }
 
-export function membersScreen(members, organizers = [], me = null) {
+// The 회원 명단 as one list (사용자 결정 2026-11-29): 운영진 is something a member is, not a list of its own. Me first with
+// a lime 나, then the 운영진, then everyone else in the order they came; the select narrows it (전체 · 운영진 · 활동 중 ·
+// 활동 중지, app.mjs applyFilter) beside the name search. The 운영진's 번호 재발급 and 운영 권한 live in 회원 수정
+// (organizerAccess).
+export const memberGroups = [['all', '전체'], ['organizer', '운영진'], ['active', '활동 중'], ['inactive', '활동 중지']];
+export function membersScreen(members, organizers = [], me = null, group = 'all') {
   const active = members.filter(member => member.active).length;
   const organizerIds = new Set(organizers.map(organizer => organizer.id));
-  // One row a member, the whole row opens 회원 수정; under the name: 급수 and age, then what is not the usual (비활성, 운영진).
+  const rank = member => member.id === me ? 0 : organizerIds.has(member.id) ? 1 : 2;
+  const ordered = members.map((member, index) => ({ member, index })).sort((a, b) => rank(a.member) - rank(b.member) || a.index - b.index);
+  // One row a member, the whole row opens 회원 수정; under the name: 급수 and age, then what is not the usual (운영진, 활동 중지).
   const year = Number(today().slice(0, 4));
-  const rows = members.map(member => {
-    const facts = [...memberFacts(member, year), member.active ? '' : '비활성', organizerIds.has(member.id) ? '운영진' : ''].filter(Boolean);
-    return `<li data-search="${esc(member.name)}"><button type="button" class="event-link" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 수정"><span>${memberNameTag(member, esc)}
+  const rows = ordered.map(({ member }) => {
+    const organizer = organizerIds.has(member.id);
+    const facts = [...memberFacts(member, year), organizer ? '운영진' : '', member.active ? '' : '활동 중지'].filter(Boolean);
+    const groups = [organizer ? 'organizer' : '', member.active ? 'active' : 'inactive'].filter(Boolean).join(' ');
+    const shown = group === 'all' || groups.split(' ').includes(group);
+    return `<li data-search="${esc(member.name)}" data-group="${groups}"${shown ? '' : ' hidden'}><button type="button" class="event-link" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 수정"><span>${member.id === me ? `<span class="me-row">${memberNameTag(member, esc)}<span class="me-mark">나</span></span>` : memberNameTag(member, esc)}
     ${facts.length ? `<small>${esc(facts.join(' · '))}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
   });
-  return `<div class="plain-page">${pageHead('회원 관리', `전체 ${members.length}명 · 활동 중 ${active}명`, button(`${icon('plus', 17)} 회원 추가`, 'new-member', { css: 'secondary small' }))}
-    <div class="list-search">${search('members')}</div>
-    ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : '<p class="muted home-empty">등록된 회원이 없습니다.</p>'}
-    ${organizersPanel(organizers, me)}</div>`;
+  // The counts sit in the choices themselves, so the head keeps only its two buttons.
+  const counts = { all: members.length, organizer: members.filter(member => organizerIds.has(member.id)).length, active, inactive: members.length - active };
+  const filter = `<select data-member-group aria-label="회원 걸러 보기">${memberGroups.map(([value, label]) => option(value, `${label} ${counts[value]}명`, group)).join('')}</select>`;
+  return `<div class="plain-page">${pageHead('회원 관리', '',
+    `<div class="page-actions">${button(`${icon('plus', 17)} 회원 추가`, 'new-member', { css: 'secondary small' })}${button(`${icon('plus', 17)} 운영진 추가`, 'new-organizer', { css: 'secondary small' })}</div>`)}
+    <div class="list-search"><div class="filters">${search('members')}${filter}</div></div>
+    ${rows.length ? `<ul class="event-list">${rows.join('')}</ul><p class="empty-state" role="status" data-filter-empty${rows.some(row => !row.includes(' hidden><button')) ? ' hidden' : ''}>조건에 맞는 회원이 없어요.</p>` : '<p class="muted home-empty">등록된 회원이 없습니다.</p>'}</div>`;
+}
+
+// 운영 권한 in 회원 수정 (사용자 결정 2026-11-29, was its own 운영진 list): the state in words and the two actions for an
+// organiser other than me; a way to turn it on for an active member without it.
+export function organizerAccess(member, organizer, me) {
+  if (member.id === me) return '';
+  if (!organizer && !member.active) return '';
+  const body = organizer
+    ? `<p>${organizer.mustChange ? word('자기 번호 정하기 전', 'due') : word('운영 메뉴 사용 중', 'quiet')}</p>
+      <div class="name-actions">${button('번호 재발급', 'reset-organizer', { id: member.id, css: 'secondary small', label: `${member.name} 운영 번호 재발급` })}
+      ${button('운영 권한 끄기', 'remove-organizer', { id: member.id, css: 'text small', label: `${member.name} 운영 권한 끄기` })}</div>`
+    : button('운영 권한 켜기', 'grant-organizer', { id: member.id, css: 'secondary small', label: `${member.name} 운영 권한 켜기` });
+  return `<section class="member-access" aria-labelledby="member-organizer-title"><h3 id="member-organizer-title">운영 권한</h3>${body}</section>`;
 }
 
 export function memberForm(member = null) {
@@ -1306,7 +1320,7 @@ export function progressScreen(year, half, members, rules, gender) {
   const genderFilter = `<select data-progress-gender aria-label="성별 필터">
     ${[['all', '전체 성별'], ...genderChoices()].map(([value, label]) => option(value, label, gender)).join('')}
   </select>`;
-  const emptyFilter = rows.length ? '<p class="empty-state" role="status" data-progress-empty hidden>조건에 맞는 회원이 없어요.</p>' : '';
+  const emptyFilter = rows.length ? '<p class="empty-state" role="status" data-filter-empty hidden>조건에 맞는 회원이 없어요.</p>' : '';
   return `<div class="plain-page">${pageHead('반기 집계', `구간마다 줄서기 인정 ${rules.goal}회가 목표예요.`,
     button(`${icon('sliders', 17)} 모임 규칙`, 'tab', { id: 'rules', css: 'secondary small' }))}
     <div class="progress-period">${period}</div>

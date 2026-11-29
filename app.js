@@ -9,7 +9,7 @@
   let menuClosing = null;
   const toast = document.querySelector('#toast');
   const state = model.load();
-  const ui = {memberQuery:'', memberStatus:'active', statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
+  const ui = {memberQuery:'', memberStatus:'all', statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
   // The live menu names (ROLES.md 3단계: worker/public/views.mjs organizerSections) where the demo has the same screen;
   // 반복 설정 is the demo's own (the live club has 모임 규칙 instead).
   const pages = [
@@ -880,7 +880,7 @@
         }
       }
       ui.memberQuery = '';
-      ui.memberStatus = member.status;
+      ui.memberStatus = 'all';
       target = 'members';
       message = '회원 정보를 저장했어요.';
     } else if (type === 'repeat') {

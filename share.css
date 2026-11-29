@@ -859,3 +859,5 @@
 /* The locked 일정 tab does not scroll: there is nothing to read behind the glass. */
 html:has(.locked-pill) { overflow: hidden; }
 .locked-pill:hover { background: var(--gray-700); }
+/* 내 기록's last row: 로그아웃, the full width like the page's other buttons, with room above it. */
+.member-logout { display: grid; margin-top: var(--space-24); }

@@ -3,7 +3,7 @@ import {
   accountActions, adminHome, adminMenu, adminShell, appSections, attendanceForm, attendanceRow, attendanceCount, brand, button,
   countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, homeFlows, homeNow, noticeMenu,
   icon, loader, loadingPage, menuIcon, messagePage,
-  guestForm, homeScreen, loginForm, loginTitle, memberAccess, memberEventsScreen, memberForm, memberNoticesScreen, memberRecordScreen, membersScreen,
+  guestForm, homeScreen, loginForm, loginTitle, memberAccess, organizerAccess, memberEventsScreen, memberForm, memberNoticesScreen, memberRecordScreen, membersScreen,
   memberVoteScreen, noticeForm, noticeScreen, organizerForm, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
   rulesScreen, sharePreview, today, voteRoster, voteShareAction, voteSummary,
 } from './views.mjs';
@@ -93,6 +93,7 @@ const state = {
   period: { year: Number(date.slice(0, 4)), half: Number(date.slice(5, 7)) < 7 ? 1 : 2 },
   progress: [],
   progressGender: 'all',
+  memberGroup: 'all',
 };
 let busy = false;
 let messageTimer;
@@ -345,7 +346,7 @@ function sectionScreen(voteSaved) {
     return section === 'notices' ? memberNoticesScreen(state.listing) : homeScreen(state.listing, club, user);
   }
   if (section === 'home') return adminHome(state.admin, state.upcoming, state.last, state.listing);
-  if (section === 'members') return membersScreen(state.admin.members, state.admin.organizers, state.user.id);
+  if (section === 'members') return membersScreen(state.admin.members, state.admin.organizers, state.user.id, state.memberGroup);
   if (section === 'notices') return noticesScreen(state.admin.notices);
   if (section === 'progress') return progressScreen(state.period.year, state.period.half, state.progress, state.progressRules ?? state.admin.rules, state.progressGender);
   if (section === 'rules') return rulesScreen(state.admin.rules);
@@ -388,7 +389,7 @@ function clearProtectedView() {
   busy = false;
   Object.assign(state, {
     user: null, section: 'home', selectedEvent: null, selectedNotice: null, eventTab: null, admin: null, upcoming: null, last: null, listing: { events: [], notices: [] },
-    detail: null, event: null, notice: null, vote: null, eligible: false, progress: [], progressGender: 'all', calendarMonth: null, calendarDate: '', memberCalendar: null,
+    detail: null, event: null, notice: null, vote: null, eligible: false, progress: [], progressGender: 'all', memberGroup: 'all', calendarMonth: null, calendarDate: '', memberCalendar: null,
   });
   eventSnapshot = null;
   Object.assign(signIn, { name: null, numberStep: false });
@@ -802,7 +803,9 @@ async function doAction(action, itemId, tab) {
       render();
       writeHash({ replace: true });
       showMessage('로그아웃했어요.');
-      main.querySelector(desktopNavigation.matches ? '.sidebar-user[data-action="sign-in"]' : '.member-sign-in [data-action="sign-in"]')?.focus({ preventScroll: true });
+      // 로그인 on the page left behind: 내 기록's empty card at any width, else 홈's card on a phone or the sidebar's.
+      (main.querySelector('.member-empty [data-action="sign-in"]')
+        ?? main.querySelector(desktopNavigation.matches ? '.sidebar-user[data-action="sign-in"]' : '.member-sign-in [data-action="sign-in"]'))?.focus({ preventScroll: true });
       break;
     // Keep the public screen in place while the member signs in over it.
     case 'sign-in':
@@ -1069,7 +1072,8 @@ async function doAction(action, itemId, tab) {
       // 비밀번호 재설정 lives here (memberAccess); its confirm and the 접속 안내 replace this dialog, and closing any of them
       // returns to the row's 연필.
       const { member } = await request(`/api/admin/members/${id(itemId)}`);
-      openDialog('회원 수정', memberForm(member) + memberAccess(member));
+      openDialog('회원 수정', memberForm(member) + memberAccess(member)
+        + organizerAccess(member, state.admin.organizers.find(person => person.id === member.id), state.user.id));
       break;
     }
     case 'reset-member':
@@ -1105,15 +1109,28 @@ async function doAction(action, itemId, tab) {
     case 'remove-organizer': {
       const organizer = state.admin.organizers.find(person => person.id === itemId);
       if (!organizer) return showSaved('운영진 목록이 바뀌어 새로 불러왔어요.');
-      openDialog('운영진 해지', `<p>${esc(organizer.name)}님의 운영 권한이 꺼지고 로그인이 바로 끊겨요. 회원으로는 남아 지금 번호로 다시 로그인해 투표할 수 있어요.</p>`
-        + button('해지하기', 'confirm-remove-organizer', { id: itemId }));
+      openDialog('운영 권한 끄기', `<p>${esc(organizer.name)}님의 운영 권한이 꺼지고 로그인이 바로 끊겨요. 회원으로는 남아 지금 번호로 다시 로그인해 투표할 수 있어요.</p>`
+        + button('끄기', 'confirm-remove-organizer', { id: itemId }));
       break;
     }
-    case 'confirm-remove-organizer':
-      // The row it was opened from disappears; the dialog hands focus to 운영진 추가 in the redrawn panel instead.
-      dialogOpener = main.querySelector('[data-action="new-organizer"]');
-      await update(`/api/admin/organizers/${id(itemId)}`, 'PATCH', { active: false }, '운영진을 해지했어요.');
+    // 운영 권한 켜기 in 회원 수정 (organizerAccess), as 운영진 추가's 회원 명단에서 does.
+    case 'grant-organizer': {
+      const member = state.admin.members.find(person => person.id === itemId);
+      if (!member) return showSaved('회원 명단이 바뀌어 새로 불러왔어요.');
+      state.memberGroup = 'all';
+      dialogOpener = main.querySelector(`[data-action="edit-member"][data-id="${CSS.escape(itemId)}"]`);
+      await update(`/api/admin/organizers/${id(itemId)}`, 'PATCH', { active: true },
+        `${member.name}님의 운영 권한을 켰어요. 다음에 모임 화면을 열면 운영 메뉴가 보여요.`);
       break;
+    }
+    case 'confirm-remove-organizer': {
+      // Focus goes back to that member's row in the redrawn list.
+      const name = state.admin.organizers.find(person => person.id === itemId)?.name ?? '';
+      state.memberGroup = 'all';
+      dialogOpener = main.querySelector(`[data-action="edit-member"][data-id="${CSS.escape(itemId)}"]`);
+      await update(`/api/admin/organizers/${id(itemId)}`, 'PATCH', { active: false }, `${name}님의 운영 권한을 껐어요.`);
+      break;
+    }
     case 'copy-invitation':
       await copy(dialog.querySelector('.copy-text').value);
       break;
@@ -1261,6 +1278,8 @@ async function doSubmit(kind, itemId, data, form) {
       break;
     }
     case 'member': {
+      // A changed member stays in sight: the 걸러 보기 goes back to 전체, so their row (and focus on it) is not hidden.
+      state.memberGroup = 'all';
       const profile = { name: read(data, 'name'), gender: read(data, 'gender'), grade: read(data, 'grade'), memo: read(data, 'memo') };
       if (itemId) {
         const original = {
@@ -1530,20 +1549,27 @@ document.addEventListener('submit', event => {
 function applyFilter(control) {
   const term = control.value.trim().toLocaleLowerCase('ko-KR');
   const gender = control.dataset.filter === 'progress' ? state.progressGender : 'all';
+  const group = control.dataset.filter === 'members' ? state.memberGroup : 'all';
   let matches = 0;
   for (const item of main.querySelectorAll('[data-search]')) {
     const visible = (gender === 'all' || item.dataset.gender === gender)
+      && (group === 'all' || item.dataset.group.split(' ').includes(group))
       && item.dataset.search.toLocaleLowerCase('ko-KR').includes(term);
     item.hidden = !visible;
     if (visible) matches++;
   }
-  const empty = main.querySelector('[data-progress-empty]');
+  const empty = main.querySelector('[data-filter-empty]');
   if (empty) empty.hidden = matches > 0;
   // A name looked for may be among the folded 참석 예정이 아닌 회원.
   if (term) for (const fold of main.querySelectorAll('#attendance details')) fold.open = true;
 }
 
 main.addEventListener('change', event => {
+  if (event.target.matches('[data-member-group]')) {
+    state.memberGroup = event.target.value;
+    applyFilter(main.querySelector('[data-filter="members"]'));
+    return;
+  }
   if (!event.target.matches('[data-progress-gender]')) return;
   state.progressGender = event.target.value;
   applyFilter(main.querySelector('[data-filter="progress"]'));
