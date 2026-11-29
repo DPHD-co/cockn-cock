@@ -396,13 +396,35 @@
           + check('pollOpen', '참석 투표 열기', event.cancelled ? false : event.pollOpen ?? true)));
     }
 
-    // A member's own page (#members/:id) or 회원 추가 (#members/new), as the live memberScreen: back to 회원 관리, the form
-    // with 역할 and 상태 as dropdowns, 저장 and 비밀번호 초기화 in one row.
+    // A member's page (#members/:id), as the live memberDetailScreen: what the club keeps in order first, the form only
+    // after 수정 (사용자 요청 2026-11-29). Name and Staff pill, 급수 · 나이 · 소속 · 활동 중지, 전화번호 (a tap calls),
+    // 생년월일, 성별, 메모, then 수정 and 비밀번호 초기화, and 회원 삭제 last.
+    function memberDetail(id, state) {
+      const member = state.members.find(item => item.id === id);
+      const facts = [...memberFacts(member, Number(today.slice(0, 4))), member.affiliation ?? '', member.status === 'active' ? '' : '활동 중지'].filter(Boolean);
+      const birthday = /^\d{6}$/.test(member.birthday ?? '')
+        ? `${member.birthYear ?? `'${member.birthday.slice(0, 2)}`}년 ${Number(member.birthday.slice(2, 4))}월 ${Number(member.birthday.slice(4, 6))}일` : '';
+      const info = [
+        ['전화번호', member.phone ? `<a class="member-phone" href="tel:${e(member.phone.replace(/[^\d+]/g, ''))}">${e(member.phone)}</a>` : ''],
+        ['생년월일', e(birthday)], ['성별', genderChoices().find(([value]) => value === member.gender)?.[1] ?? ''], ['메모', e(member.notes ?? '')],
+      ].filter(([, value]) => value);
+      return `<a class="member-back" href="#members" data-route="members">회원 관리</a>
+        <h1 tabindex="-1" class="member-page-title"><span class="name-row">${e(member.name)}${member.role === '운영진' ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
+        ${facts.length ? `<p class="member-person-facts">${e(facts.join(' · '))}</p>` : ''}
+        ${info.length ? `<dl class="member-info">${info.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>` : ''}
+        <div class="form-actions member-detail-actions"><button class="btn btn-primary" type="button" data-action="edit-member-form" data-id="${e(member.id)}" aria-label="${e(member.name)} 정보 수정">수정</button><button class="btn btn-secondary" type="button" data-action="reset-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 비밀번호 초기화"${member.status === 'active' ? '' : ' disabled'}>비밀번호 초기화</button></div>`
+        // 회원 삭제 (the live memberDelete): not for someone with the 운영 역할.
+        + (member.role !== '운영진' ? `<section class="member-access" aria-labelledby="member-delete-title"><h3 id="member-delete-title">회원 삭제</h3>
+          <button class="btn btn-secondary btn-small" type="button" data-action="delete-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 삭제">회원 삭제</button></section>` : '');
+    }
+
+    // 회원 추가 (#members/new) or 정보 수정 (#members/:id/edit), as the live memberScreen: the form alone with 저장, back to
+    // the member's page or to 회원 관리; 역할 and 상태 as dropdowns.
     function memberPage(id, state) {
       const found = state.members.find(member => member.id === id);
       const member = found || {role: '회원', status: 'active'};
-      return `<a class="member-back" href="#members" data-route="members">회원 관리</a>
-        <h1 tabindex="-1" class="member-page-title">${found ? e(found.name) : '회원 추가'}</h1>
+      return `${found ? `<a class="member-back" href="#members/${e(found.id)}" data-route="members/${e(found.id)}">${e(found.name)}</a>` : '<a class="member-back" href="#members" data-route="members">회원 관리</a>'}
+        <h1 tabindex="-1" class="member-page-title">${found ? '정보 수정' : '회원 추가'}</h1>
         <form data-form="member"${found ? ` data-id="${e(found.id)}"` : ''}><div class="form-grid">`
         + field('이름', input('name', member.name, 'required maxlength="40"'), true)
         // 전화번호 (the live memberForm): organisers only, kept as digits with dashes.
@@ -416,13 +438,9 @@
         + field('급수', `<select name="grade">${gradeChoices().map(([value, label]) => option(value, label, member.grade ?? '')).join('')}</select>`)
         + field('소속', input('affiliation', member.affiliation ?? '', 'maxlength="40" autocomplete="off"'))
         // 생년월일 6자리 in place of 출생연도: the age comes from it, and 비밀번호 초기화 goes back to it.
-        + field('생년월일 6자리', input('birthday', member.birthday ?? '', 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"'))
+        + field('생년월일 6자리', input('birthday', member.birthday ?? '', 'inputmode="numeric" pattern="[0-9]{6}([0-9]{2})?" maxlength="8" autocomplete="off"'))
         + field('메모 (운영진만 볼 수 있어요)', `<textarea name="notes" rows="3" maxlength="500">${e(member.notes || '')}</textarea>`, true)
-        // 비밀번호 초기화 beside 저장, as the live passwordAction.
-        + `</div><div class="form-actions"><button class="btn btn-primary" type="submit">저장</button>${found ? `<button class="btn btn-secondary" type="button" data-action="reset-member" data-id="${e(found.id)}" aria-label="${e(found.name)} 비밀번호 초기화"${found.status === 'active' ? '' : ' disabled'}>비밀번호 초기화</button>` : ''}</div></form>`
-        // 회원 삭제 (the live memberDelete): not for someone with the 운영 역할.
-        + (found && found.role !== '운영진' ? `<section class="member-access" aria-labelledby="member-delete-title"><h3 id="member-delete-title">회원 삭제</h3>
-          <button class="btn btn-secondary btn-small" type="button" data-action="delete-member" data-id="${e(found.id)}" aria-label="${e(found.name)} 회원 삭제">회원 삭제</button></section>` : '');
+        + `</div><div class="form-actions"><button class="btn btn-primary" type="submit">저장</button></div></form>`;
     }
 
     // 회원 삭제's second ask (the live delete-member).
@@ -569,7 +587,7 @@
       return confirm(dialog.kind === 'notice' ? '공지 메뉴' : '일정 메뉴', `<div class="menu-actions action-menu">${buttons.join('')}</div>`, '');
     }
 
-    return {eventList, eventDetail, notices, members, memberPage, deleteDialog, statistics, repeat, eventDialog, noticeDialog, repeatDialog, voteDialog, attendanceDialog, guestDialog, pinDialog, cancelDialog,
+    return {eventList, eventDetail, notices, members, memberDetail, memberPage, deleteDialog, statistics, repeat, eventDialog, noticeDialog, repeatDialog, voteDialog, attendanceDialog, guestDialog, pinDialog, cancelDialog,
       resetDialog, actionsDialog};
   }
 
@@ -585,7 +603,8 @@
         event: () => view.eventDetail(route, state),
         notices: () => view.notices(state),
         // An address naming no member opens the list, as the live loadMember does.
-        members: () => route.id === 'new' || state.members.some(member => member.id === route.id) ? view.memberPage(route.id, state) : view.members(state, ui),
+        members: () => route.id === 'new' || (route.tab === 'edit' && state.members.some(member => member.id === route.id)) ? view.memberPage(route.id, state)
+          : state.members.some(member => member.id === route.id) ? view.memberDetail(route.id, state) : view.members(state, ui),
         stats: () => view.statistics(state, ui),
         repeat: () => view.repeat(state)
       }[route.page]?.();

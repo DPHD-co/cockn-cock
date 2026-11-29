@@ -323,3 +323,68 @@
     for (const record of records) record.addedNodes.forEach(scan);
   }).observe(document.body, { childList: true, subtree: true });
 })();
+
+// 입력 도우미 (사용자 요청 2026-11-29, DESIGN.md UX 점검표 18 포스텔의 법칙: 입력은 너그럽게, 결과는 깔끔하게). One listener
+// for the club forms of the 가상 체험 and the live app; it only tidies what is typed, the server still checks.
+(() => {
+  // 전화번호: digits in, dashes put in while typing ("01012345678" → 010-1234-5678), the way the server keeps it
+  // (worker/api.mjs memberPhone: 2 digits for 02, 4 for 050x, 3 otherwise, the last 4 apart). "+82 …" is left to the server.
+  function phoneText(digits) {
+    const head = digits.startsWith('02') ? 2 : /^050\d/.test(digits) ? 4 : 3;
+    const rest = digits.slice(head);
+    if (!rest) return digits;
+    if (rest.length <= 4) return `${digits.slice(0, head)}-${rest}`;
+    // 010 is always 3-4-4, so a number half typed does not jump from 3 to 4 in the middle.
+    const middle = digits.startsWith('010') ? 4 : rest.length >= 7 ? rest.length - 4 : head === 3 && digits.startsWith('01') ? 4 : 3;
+    return [digits.slice(0, head), rest.slice(0, middle), rest.slice(middle)].filter(Boolean).join('-');
+  }
+  // The caret stays after the same kept letter it was after, wherever dashes came or letters went. drop: what is not kept.
+  function rewrite(field, text, drop) {
+    if (field.value === text) return;
+    const before = field.value.slice(0, field.selectionStart ?? field.value.length).replace(drop, '').length;
+    const dropped = new RegExp(drop.source);
+    field.value = text;
+    let caret = 0;
+    for (let seen = 0; caret < text.length && seen < before; caret++) if (!dropped.test(text[caret])) seen++;
+    if (document.activeElement === field) field.setSelectionRange(caret, caret);
+  }
+  // 이름: 한글만 (사용자 요청). Letters, digits, marks and spaces are left out as they are typed, with a line saying so;
+  // a name kept before this rule stays as it is until it is typed in again.
+  const notHangul = /[^가-힣ㄱ-ㅎㅏ-ㅣ]/g;
+  function hint(field, text) {
+    let note = field.parentElement.querySelector('[data-input-hint]');
+    if (!text) return note?.remove();
+    if (!note) {
+      note = Object.assign(document.createElement('small'), { className: 'form-note' });
+      note.setAttribute('data-input-hint', '');
+      note.setAttribute('role', 'status');
+      field.after(note);
+    }
+    note.textContent = text;
+  }
+  function tidy(field) {
+    if (field.matches('input[name="phone"]') && !field.value.includes('+')) {
+      rewrite(field, phoneText(field.value.replace(/\D/g, '').slice(0, 11)), /\D/g);
+    } else if (field.matches('input[name="birthday"], input[inputmode="numeric"][pattern^="[0-9]{6}"]')) {
+      rewrite(field, field.value.replace(/\D/g, ''), /\D/g);
+    } else if (field.matches('form[data-form="member"] input[name="name"]')) {
+      const kept = field.value.replace(notHangul, '');
+      hint(field, kept === field.value ? '' : '이름은 한글로만 적을 수 있어요.');
+      rewrite(field, kept, notHangul);
+    }
+  }
+  document.addEventListener('input', event => {
+    if (event.target instanceof HTMLInputElement && !event.isComposing) tidy(event.target);
+  });
+  // A Hangul keyboard sends its last letter when the composing ends.
+  document.addEventListener('compositionend', event => {
+    if (event.target instanceof HTMLInputElement) tidy(event.target);
+  });
+  // 생년월일: 8 digits (19900102) are as good as 6; the field keeps the 6 it asks for once it is left.
+  document.addEventListener('change', event => {
+    const field = event.target;
+    if (field instanceof HTMLInputElement && field.matches('input[name="birthday"]') && /^(?:19|20)\d{6}$/.test(field.value)) {
+      field.value = field.value.slice(2);
+    }
+  });
+})();
