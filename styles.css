@@ -831,6 +831,11 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .picker-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); margin-block: var(--space-8); text-align: center; }
 .picker-days button { min-height: 36px; padding: 0; }
 .picker-popup [aria-pressed=true] { background: var(--ink); color: var(--surface); }
+/* Weekend digits as in the 일정 달력 (사용자 요청 2026-11-29). The grid is 7 weekday letters, blanks, then days, so the
+   child's place in sevens is its column. */
+.picker-days > :nth-child(7n+1) { --weekend: var(--sunday); }
+.picker-days > :nth-child(7n) { --weekend: var(--saturday); }
+.picker-days > :is(:nth-child(7n+1), :nth-child(7n)):not([aria-pressed=true]) { color: var(--weekend); }
 .picker-popup button:disabled, .picker-trigger:disabled { opacity: .5; cursor: default; }
 .picker-problem:not(:empty) { display: block; margin-top: var(--space-4); color: var(--ink); font-size: var(--t3); }
 
@@ -950,8 +955,9 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .mobile-nav-account .view-switch .btn-text { color: var(--menu-text-2); }
 .mobile-nav-account .view-switch .btn-text:hover { background: var(--menu-hover); }
 
-/* TODAY (사용자 결정 2026-11-29): inside the first card of both homes, never above it. With nothing on today it is one
-   white card: TODAY, the date, 일정 없음 and 일정 더 보기. */
+/* TODAY (사용자 결정 2026-11-29): inside the first card of both homes, never above it. Events today that are not the big
+   card: one white card (TODAY, the date, 일정 n개, 일정 더 보기 at its bottom right). Nothing today: no card, one line on
+   the page (TODAY, the date · 일정 없음), starting where the page's other bare lines start (진행 중인 일정 n개, 최근 공지). */
 .today-card { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-16); border-radius: 15px; background: var(--surface); }
 .today-in { display: grid; gap: var(--space-2); margin-bottom: var(--space-8); }
 /* TODAY is the one lime mark on the home (lime = 지금): plain bold text over a solid lime highlighter stroke (lime text on
@@ -960,7 +966,12 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .today-date { margin: 0; color: var(--muted); font-size: var(--t3); font-weight: 400; }
 .today-date strong { color: var(--ink); font-weight: 600; }
 .today-empty { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--t3); }
-.today-card .today-more { min-height: var(--touch-target); margin: var(--space-4) 0 calc(-1 * var(--space-8)); padding-inline: 0; color: var(--ink); font-size: var(--t3); font-weight: 600; display: inline-flex; align-items: center; text-decoration: none; }
+.today-line .today-empty { margin: 0; }
+/* 일정 더 보기 (사용자 지적 2026-11-29): the quietest thing on the card, a small grey text link that underlines on hover,
+   at the bottom right; its 44px target is taller than the letters. */
+.today-more { display: inline-flex; align-items: center; min-height: var(--touch-target); padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--t3); font-weight: 400; text-decoration: none; cursor: pointer; }
+.today-more:not(:disabled):hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.today-card .today-more { justify-self: end; margin-bottom: calc(-1 * var(--space-12)); }
 /* 회원 관리 names (사용자 결정 2026-11-29): a plain lime dot before my own name (no ring, 사용자 지적: the ring was too
    much; 12px so the light lime still reads on white), a quiet grey Staff pill after an organiser's (muted text at the
    normal weight, below the name in the order of the line), both on the name's line instead of a line of their own. */
