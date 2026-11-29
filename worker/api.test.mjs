@@ -503,7 +503,7 @@ test('only an organiser can read or edit a member profile', async t => {
   const birthday = '880726';
   const memo = '운영진 메모\n<검증>';
   const { member } = await admin.request('/api/admin/members', {
-    method: 'POST', expect: 201, body: { name, birthday, gender: 'female', memo, grade: 'B' },
+    method: 'POST', expect: 201, body: { name, birthday, gender: 'female', memo, grade: 'B', affiliation: '가상 클럽' },
   });
   const profile = '/api/admin/members/' + member.id;
   const fields = async () => {
@@ -513,7 +513,7 @@ test('only an organiser can read or edit a member profile', async t => {
   assert.deepEqual(await fields(), ['female', memo]);
   const listing = await admin.request('/api/admin');
   // 급수 and the year of birth (from the birthday digits '88' → 1988, never the day) show on the 회원 명단, without the memo.
-  assert.deepEqual(listing.members.find(row => row.id === member.id), { ...member, gender: 'female', grade: 'B', birthYear: 1988 }, 'member names have a gender label, without the memo');
+  assert.deepEqual(listing.members.find(row => row.id === member.id), { ...member, gender: 'female', grade: 'B', birthYear: 1988, affiliation: '가상 클럽' }, 'member names have a gender label and 소속, without the memo');
   assert.equal((await DB.prepare('SELECT birth_year FROM members WHERE id = ?').bind(member.id).first()).birth_year, 1988);
   const { event } = await admin.request('/api/admin/events', { method: 'POST', expect: 201, body: futureEvent() });
   const roster = (await admin.request('/api/admin/events/' + event.id)).roster.find(row => row.id === member.id);
@@ -535,6 +535,10 @@ test('only an organiser can read or edit a member profile', async t => {
   assert.deepEqual(await fields(), ['female', memo]);
   await admin.request(profile, { method: 'PATCH', body: { name: '가상 수정 회원' } });
   assert.deepEqual(await fields(), ['female', memo], 'a partial patch preserves the optional profile fields');
+  // 소속 (0018): its own field, changed alone, at most 40 letters.
+  await admin.request(profile, { method: 'PATCH', body: { affiliation: '다른 가상 클럽' } });
+  assert.equal((await admin.request(profile)).member.affiliation, '다른 가상 클럽');
+  await admin.request(profile, { method: 'PATCH', expect: 400, body: { affiliation: '가'.repeat(41) } });
   await admin.request(profile, { method: 'PATCH', expect: 400, body: { gender: 'invalid' } });
   assert.match((await admin.request(profile, { method: 'PATCH', expect: 400, body: { memo: '나'.repeat(501) } })).error, /^회원 메모를 확인해 주세요/);
   assert.deepEqual(await fields(), ['female', memo]);
@@ -1247,7 +1251,7 @@ test('회원 명단: signed-in members see active members with no memo or creden
   assert.ok(!names.includes('명단 회원 나'), 'a member who stopped is not listed');
   for (const row of listing.members) {
     assert.deepEqual(Object.keys(row).sort(),
-      ['attended', 'birthYear', 'eligible', 'gender', 'grade', 'id', 'name', 'organizer', 'periods', 'rewarded']);
+      ['affiliation', 'attended', 'birthYear', 'eligible', 'gender', 'grade', 'id', 'name', 'organizer', 'periods', 'rewarded']);
   }
   assert.ok(!JSON.stringify(listing).includes('메모는 운영진만'), 'the memo never leaves the server');
   // The stored birthday (worker/migrations/0017, 비밀번호 재설정) never leaves either, only the year for the age.

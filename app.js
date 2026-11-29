@@ -9,7 +9,7 @@
   let menuClosing = null;
   const toast = document.querySelector('#toast');
   const state = model.load();
-  const emptyMemberFilter = {staff:false, inactive:false, gender:'', grade:'', age:''};
+  const emptyMemberFilter = {staff:false, inactive:false, gender:'', grade:'', age:'', affiliation:''};
   const ui = {memberQuery:'', memberFilter:{...emptyMemberFilter}, statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
   // The live menu names (ROLES.md 3단계: worker/public/views.mjs organizerSections) where the demo has the same screen;
   // 반복 설정 is the demo's own (the live club has 모임 규칙 instead).
@@ -570,7 +570,8 @@
       return app.querySelector(`[data-action="toggle-member-filter"][data-id="${id}"]`)?.focus({preventScroll:true});
     }
     if (action === 'set-member-filter') {
-      const [kindName, value] = id.split(':');
+      const kindName = id.slice(0, id.indexOf(':'));
+      const value = id.slice(id.indexOf(':') + 1);
       ui.memberFilter = {...ui.memberFilter, [kindName]: value};
       dialogTrigger = null;
       modal.close();
@@ -910,7 +911,7 @@
       const isNew = !id;
       const member = state.members.find(item => item.id === id) || {id:idFor('member'),joined:today};
       if (isNew) state.members.push(member);
-      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender') || (member.gender ?? ''),grade:value('grade'),birthYear:Number(value('birthYear')) || null,notes:value('notes')});
+      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender') || (member.gender ?? ''),grade:value('grade'),affiliation:value('affiliation'),birthYear:Number(value('birthYear')) || null,notes:value('notes')});
       if (member.status === 'inactive') {
         for (const event of state.events) {
           if (event.capacity && event.date >= today && !event.finalized && event.votes[member.id] && event.votes[member.id] !== 'no') {

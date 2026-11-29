@@ -262,11 +262,12 @@
     // right click on a row opens its menu (actionsDialog kind 'member').
     const ageBand = (member, year) => member.birthYear ? String(Math.min(60, Math.floor((year - member.birthYear) / 10) * 10)) : '';
     const ageWord = band => band === '60' ? '60대 이상' : `${band}대`;
-    const filterKinds = { gender: '성별', grade: '급수', age: '나이대' };
+    const filterKinds = { affiliation: '소속', gender: '성별', grade: '급수', age: '나이대' };
     function memberFilterChoices(state, kind) {
       const year = Number(today.slice(0, 4));
       if (kind === 'gender') return genderChoices().filter(([value]) => state.members.some(member => member.gender === value));
       if (kind === 'grade') return gradeChoices().filter(([value]) => value && state.members.some(member => member.grade === value));
+      if (kind === 'affiliation') return [...new Set(state.members.map(member => member.affiliation ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko-KR')).map(value => [value, value]);
       return [...new Set(state.members.map(member => ageBand(member, year)).filter(Boolean))].sort().map(band => [band, ageWord(band)]);
     }
     // people: the members' 회원 탭 (the live peopleScreen, membersScreen in people mode) — active members only, me first
@@ -281,7 +282,7 @@
         .sort((a, b) => rank(a.member) - rank(b.member) || a.index - b.index)
         .map(({ member }) => member)
         .filter(member => (!f.staff || staff(member)) && (people || !f.inactive || member.status !== 'active') && (!f.gender || member.gender === f.gender)
-          && (!f.grade || member.grade === f.grade) && (!f.age || ageBand(member, year) === f.age) && member.name.toLocaleLowerCase('ko-KR').includes(query));
+          && (!f.grade || member.grade === f.grade) && (!f.age || ageBand(member, year) === f.age) && (!f.affiliation || member.affiliation === f.affiliation) && member.name.toLocaleLowerCase('ko-KR').includes(query));
       const toggle = (key, label) => `<button type="button" class="filter-chip" data-action="toggle-member-filter" data-id="${key}" aria-pressed="${f[key]}">${label}</button>`;
       const choose = kind => {
         if (!f[kind] && !memberFilterChoices(state, kind).length) return '';
@@ -292,9 +293,9 @@
       const count = people ? state.members.filter(member => member.status === 'active').length : state.members.length;
       const controls = `<div class="search-add"><label class="search-field">${icon('search')}<input type="search" data-filter="member-query" aria-label="이름 검색" placeholder="이름 검색 · ${count}명" value="${e(ui.memberQuery)}"></label>
         ${people ? '' : `<button class="btn btn-secondary btn-icon" type="button" data-action="open-member" aria-label="회원 추가" title="회원 추가">${icon('plus', 20)}</button>`}</div>
-        <div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('gender')}${choose('grade')}${choose('age')}${inactive || (!people && f.inactive) ? toggle('inactive', '활동 중지') : ''}</div>`;
+        <div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('affiliation')}${choose('gender')}${choose('grade')}${choose('age')}${inactive || (!people && f.inactive) ? toggle('inactive', '활동 중지') : ''}</div>`;
       const rows = filtered.map(member => {
-        const marks = [...memberFacts(member, year), member.status === 'active' ? '' : '활동 중지', people ? `이번 반기 출석 ${people.attended(member)}회` : ''].filter(Boolean).join(' · ');
+        const marks = [...memberFacts(member, year), e(member.affiliation ?? ''), member.status === 'active' ? '' : '활동 중지', people ? `이번 반기 출석 ${people.attended(member)}회` : ''].filter(Boolean).join(' · ');
         const open = people ? `class="event-link" type="button" data-route="member-people/${e(member.id)}" aria-label="${e(member.name)} 출석 현황"`
           : `class="event-link member-row" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 정보"`;
         return `<li><button ${open}><span><span class="name-row">${people && member.id === people.me ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${memberNameTag(member, e)}${staff(member) ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
@@ -410,6 +411,7 @@
         + field('성별', `<select name="gender">${genderField(member.gender ?? '')
           .map(([value, label]) => option(value, label, member.gender ?? '')).join('')}</select>`)
         + field('급수', `<select name="grade">${gradeChoices().map(([value, label]) => option(value, label, member.grade ?? '')).join('')}</select>`)
+        + field('소속', input('affiliation', member.affiliation ?? '', 'maxlength="40" autocomplete="off"'))
         + field('출생연도', input('birthYear', member.birthYear ?? '', 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"'))
         + field('메모 (운영진만 볼 수 있어요)', `<textarea name="notes" rows="3" maxlength="500">${e(member.notes || '')}</textarea>`, true)
         // 비밀번호 재설정 beside 저장, as the live passwordAction.

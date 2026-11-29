@@ -1212,15 +1212,17 @@ export function reportText(detail, clubName) {
 // and off; 성별, 급수 and 나이대 open a short menu of the values the club has (memberFilterMenu). All of them and the name
 // search narrow the list together (app.mjs applyFilter). A row's page opens on a tap; a long press or right click opens
 // its menu (memberRowMenu).
-export const emptyMemberFilter = { staff: false, inactive: false, gender: '', grade: '', age: '' };
+export const emptyMemberFilter = { staff: false, inactive: false, gender: '', grade: '', age: '', affiliation: '' };
 const ageBand = (member, year) => member.birthYear ? String(Math.min(60, Math.floor((year - member.birthYear) / 10) * 10)) : '';
 const ageWord = band => band === '60' ? '60대 이상' : `${band}대`;
-const filterKinds = { gender: '성별', grade: '급수', age: '나이대' };
+const filterKinds = { gender: '성별', grade: '급수', age: '나이대', affiliation: '소속' };
 
 export function memberFilterChoices(members, kind) {
   const year = Number(today().slice(0, 4));
   if (kind === 'gender') return genderChoices().filter(([value]) => members.some(member => member.gender === value));
   if (kind === 'grade') return gradeChoices().filter(([value]) => value && members.some(member => member.grade === value));
+  // 소속 (0018): the clubs or teams the members have, in Korean order.
+  if (kind === 'affiliation') return [...new Set(members.map(member => member.affiliation ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko-KR')).map(value => [value, value]);
   return [...new Set(members.map(member => ageBand(member, year)).filter(Boolean))].sort().map(band => [band, ageWord(band)]);
 }
 
@@ -1252,15 +1254,15 @@ export function membersScreen(members, organizers = [], me = null, filter = empt
   // The 회원 탭 has no 활동 중지 chip: a 활동 중지 filter left on in 회원 관리 does not empty it.
   const matches = (member, staff) => (!filter.staff || staff) && (people || !filter.inactive || !member.active)
     && (!filter.gender || member.gender === filter.gender) && (!filter.grade || member.grade === filter.grade)
-    && (!filter.age || ageBand(member, year) === filter.age);
+    && (!filter.age || ageBand(member, year) === filter.age) && (!filter.affiliation || member.affiliation === filter.affiliation);
   // On the name's line: a lime dot before my own name, a grey Staff pill after an organiser's; under it 급수 · 나이 and
   // 활동 중지 when so.
   const rows = ordered.map(({ member }) => {
     const staff = organizerIds.has(member.id);
-    const facts = [...memberFacts(member, year), member.active ? '' : '활동 중지', people ? `이번 반기 출석 ${member.attended ?? 0}회` : ''].filter(Boolean);
+    const facts = [...memberFacts(member, year), member.affiliation ?? '', member.active ? '' : '활동 중지', people ? `이번 반기 출석 ${member.attended ?? 0}회` : ''].filter(Boolean);
     const open = people ? `class="event-link" data-action="open-person" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 출석 현황"`
       : `class="event-link member-row" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 정보"`;
-    return `<li data-search="${esc(member.name)}" data-staff="${staff}" data-active="${member.active}" data-gender="${esc(member.gender ?? '')}" data-grade="${esc(member.grade ?? '')}" data-age="${ageBand(member, year)}"${matches(member, staff) ? '' : ' hidden'}><button type="button" ${open}><span><span class="name-row">${member.id === me ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${memberNameTag(member, esc)}${staff ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>
+    return `<li data-search="${esc(member.name)}" data-staff="${staff}" data-active="${member.active}" data-gender="${esc(member.gender ?? '')}" data-grade="${esc(member.grade ?? '')}" data-age="${ageBand(member, year)}" data-affiliation="${esc(member.affiliation ?? '')}"${matches(member, staff) ? '' : ' hidden'}><button type="button" ${open}><span><span class="name-row">${member.id === me ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${memberNameTag(member, esc)}${staff ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>
     ${facts.length ? `<small>${esc(facts.join(' · '))}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
   });
   const inactive = members.some(member => !member.active);
@@ -1271,7 +1273,7 @@ export function membersScreen(members, organizers = [], me = null, filter = empt
     const picked = filter[kind] ? (memberFilterChoices(members, kind).find(([value]) => value === filter[kind])?.[1] ?? filter[kind]) : filterKinds[kind];
     return `<button type="button" class="filter-chip filter-chip-menu" data-action="member-filter-menu" data-id="${kind}" aria-pressed="${Boolean(filter[kind])}" aria-haspopup="dialog">${esc(picked)}</button>`;
   };
-  const chips = `<div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('gender')}${choose('grade')}${choose('age')}${!people && (inactive || filter.inactive) ? toggle('inactive', '활동 중지') : ''}</div>`;
+  const chips = `<div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('affiliation')}${choose('gender')}${choose('grade')}${choose('age')}${!people && (inactive || filter.inactive) ? toggle('inactive', '활동 중지') : ''}</div>`;
   // + beside the search (사용자 요청 2026-11-29: 회원 추가 took a row of its own); the count lives in the search's hint.
   const searchRow = `<div class="search-add"><label class="search-field">${icon('search', 18)}<input type="search" data-filter="members" aria-label="회원 이름 검색" placeholder="이름 검색 · ${members.length}명" maxlength="80" autocomplete="off"></label>
     ${people ? '' : button(icon('plus', 20), 'new-member', { css: 'secondary btn-icon', label: '회원 추가' })}</div>`;
@@ -1304,6 +1306,7 @@ function memberForm(member = null, me = null) {
     ${birthday}
     ${select('성별', 'gender', genderField(member?.gender ?? ''), member?.gender ?? '')}
     ${select('급수', 'grade', gradeChoices(), member?.grade ?? '')}
+    ${field('소속', 'affiliation', member?.affiliation ?? '', { attrs: 'maxlength="40" autocomplete="off"' })}
     ${member ? field('출생연도', 'birthYear', member.birthYear ?? '', { attrs: 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"' }) : ''}
     ${member ? select('상태', 'active', [['true', '활동 중'], ['false', '활동 중지']], String(member.active)) : select('역할', 'role', [['member', '회원'], ['organizer', '운영진']], 'member')}
     ${textarea('메모 (운영진만 볼 수 있어요)', 'memo', member?.memo, 'rows="3" maxlength="500"')}</div>`, '저장', member?.id, '', passwordAction(member, me));

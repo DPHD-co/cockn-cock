@@ -1140,17 +1140,19 @@ async function doAction(action, itemId, tab) {
     case 'open-person':
       await goTo('people', { personId: itemId });
       break;
-    // 회원 관리's chips: Staff and 활동 중지 switch; 성별 · 급수 · 나이대 open a short menu of the club's values.
+    // 회원 관리's chips: Staff and 활동 중지 switch; 소속 · 성별 · 급수 · 나이대 open a short menu of the club's values.
     case 'toggle-member-filter':
       state.memberFilter = { ...state.memberFilter, [itemId]: !state.memberFilter[itemId] };
       render();
       main.querySelector(`[data-action="toggle-member-filter"][data-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
       break;
     case 'member-filter-menu':
-      openDialog({ gender: '성별', grade: '급수', age: '나이대' }[itemId], memberFilterMenu(state.section === 'people' ? state.roster.members : state.admin.members, itemId, state.memberFilter[itemId]), 'action-menu-dialog');
+      openDialog({ gender: '성별', grade: '급수', age: '나이대', affiliation: '소속' }[itemId], memberFilterMenu(state.section === 'people' ? state.roster.members : state.admin.members, itemId, state.memberFilter[itemId]), 'action-menu-dialog');
       break;
     case 'set-member-filter': {
-      const [kind, value] = itemId.split(':');
+      // The value is everything after the first ':' (a 소속 may have one).
+      const kind = itemId.slice(0, itemId.indexOf(':'));
+      const value = itemId.slice(itemId.indexOf(':') + 1);
       state.memberFilter = { ...state.memberFilter, [kind]: value };
       dialogOpener = null;
       closeDialog({ instant: true });
@@ -1392,13 +1394,14 @@ async function doSubmit(kind, itemId, data, form) {
     case 'member': {
       // A changed member stays in sight: the 걸러 보기 goes back to 전체, so their row (and focus on it) is not hidden.
       state.memberFilter = { ...emptyMemberFilter };
-      const profile = { name: read(data, 'name'), gender: read(data, 'gender'), grade: read(data, 'grade'), memo: read(data, 'memo') };
+      const profile = { name: read(data, 'name'), gender: read(data, 'gender'), grade: read(data, 'grade'), affiliation: read(data, 'affiliation'), memo: read(data, 'memo') };
       if (itemId) {
         const original = {
           name: form.elements.namedItem('name').defaultValue.trim(),
           active: form.querySelector('select[name="active"] option[selected]').value === 'true',
           gender: form.querySelector('select[name="gender"] option[selected]')?.value ?? '',
           grade: form.querySelector('select[name="grade"] option[selected]')?.value ?? '',
+          affiliation: form.elements.namedItem('affiliation').defaultValue.trim(),
           birthYear: form.elements.namedItem('birthYear').defaultValue.trim(),
           birthday: form.elements.namedItem('birthday').defaultValue.trim(),
           memo: form.elements.namedItem('memo').defaultValue.trim(),
@@ -1666,7 +1669,8 @@ function applyFilter(control) {
   // 회원 관리's chips (views.mjs membersScreen): Staff, 활동 중지, 성별, 급수 and 나이대 all at once.
   const f = control.dataset.filter === 'members' ? state.memberFilter : null;
   const member = item => !f || ((!f.staff || item.dataset.staff === 'true') && (state.section === 'people' || !f.inactive || item.dataset.active === 'false')
-    && (!f.gender || item.dataset.gender === f.gender) && (!f.grade || item.dataset.grade === f.grade) && (!f.age || item.dataset.age === f.age));
+    && (!f.gender || item.dataset.gender === f.gender) && (!f.grade || item.dataset.grade === f.grade) && (!f.age || item.dataset.age === f.age)
+    && (!f.affiliation || item.dataset.affiliation === f.affiliation));
   let matches = 0;
   for (const item of main.querySelectorAll('[data-search]')) {
     const visible = (gender === 'all' || item.dataset.gender === gender) && member(item)
