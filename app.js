@@ -393,8 +393,8 @@
     const present = attendanceCounts(event).present;
     const arrived = event.guests.filter(guest => guest.arrived).length;
     const open = (label, tab) => `<a class="btn btn-primary" href="#event/${id}/${tab}" data-route="event/${id}/${tab}">${label}</a>`;
-    const attendance = () => nowStats(stage === 2 ? [['참석 예정', yes], ['출석', present], ['게스트 도착', arrived]]
-      : [['출석', present], ['게스트 도착', arrived], ['참석 예정', yes]], present, yes, `출석 ${present}/${yes}명`);
+    const attendance = () => nowStats(stage === 2 ? [['참석 예정', yes], ['출석', present], ['게스트', arrived]]
+      : [['출석', present], ['게스트', arrived], ['참석 예정', yes]], present, yes, `출석 ${present}/${yes}명`);
     const closed = !pollIsOpen(event) && (event.voteClosed || deadlinePassed(event) || Object.values(event.votes).some(Boolean));
     const vote = pollIsOpen(event) ? `${dateLabel(event.deadline)} ${event.deadlineTime} 투표 마감` : closed ? '투표가 마감됐어요' : '투표가 닫혀 있어요';
     const [kicker, fact, numbers, actions] = {

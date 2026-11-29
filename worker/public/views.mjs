@@ -731,8 +731,8 @@ export function homeNow(detail, listing = null, fresh = false) {
   const present = detail.roster.filter(row => row.present === true).length;
   const arrived = (detail.guests ?? []).filter(guest => guest.status === 'arrived').length;
   const open = (label, tab) => button(label, 'open-event', { id: event.id, tab });
-  const attendance = () => nowStats(stage === 2 ? [['참석 예정', going], ['출석', present], ['게스트 도착', arrived]]
-    : [['출석', present], ['게스트 도착', arrived], ['참석 예정', going]], present, going, `출석 ${present}/${going}명`);
+  const attendance = () => nowStats(stage === 2 ? [['참석 예정', going], ['출석', present], ['게스트', arrived]]
+    : [['출석', present], ['게스트', arrived], ['참석 예정', going]], present, going, `출석 ${present}/${going}명`);
   const vote = event.canVote ? `${deadlineLabel(event.deadline)} 투표 마감` : event.voteClosed || event.open || deadlinePassed(event) ? '투표가 마감됐어요' : '투표가 닫혀 있어요';
   const [kicker, fact, numbers, actions] = [
     () => ['다음 일정', '아직 회원에게 보이지 않아요. 공개해야 투표할 수 있어요.', '', open('일정 열어 공개하기', 'poll')],
@@ -1149,7 +1149,7 @@ export function settlementPanel(value, counts, carry = null, guests = []) {
   return `<section id="settlement" class="settle-box" aria-labelledby="settlement-title">
     <h2 id="settlement-title" class="sr-only">모임 마무리</h2>
     <p class="vote-total">실제 참석 ${counts.members + counts.guests}명</p>
-    <p class="muted">회원 ${counts.members}명 · 게스트 도착 ${counts.guests}명${s.confirmed ? ' · 마무리 확정' : ''}</p>
+    <p class="muted">회원 ${counts.members}명 · 게스트 ${counts.guests}명${s.confirmed ? ' · 마무리 확정' : ''}</p>
     ${payment ? note(payment) : ''}${counts.unmarked ? note(`출석을 확인하지 않은 회원 ${counts.unmarked}명은 마무리 집계에서 빠져요.`) : ''}
     <div class="now-actions">${button(`${icon('clipboard', 16)} 마무리 글 복사`, 'copy-report', { css: s.confirmed ? '' : 'secondary', disabled: !s.confirmed })}</div>
     ${form('settlement', `<div class="form-grid">${numbers}${numberField('코트 찬조금 (원)', 'courtDonation', s.courtDonation ?? 0)}</div>`
