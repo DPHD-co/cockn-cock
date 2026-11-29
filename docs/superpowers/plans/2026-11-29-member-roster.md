@@ -4,8 +4,9 @@
 
 사용자 요청(원문): "일반회원도 우리 모임에 몇명있는지 리스트 운영자처럼 볼수있어야지 다른사람들에 대한 정보도 말이야 메모 내용은 안보이게하고, 검색도 해볼수있어야하고 나의 출석현황과 다른사람의 출석현황도 모두 볼수있어야해"
 
-- 상태: **기획·설계 + 가상 체험 시안**(브랜치 `member-roster-plan`, draft PR). 실사용 코드·배포는 아직 없다.
-- 시안 범위: 가상 체험(`app.js`, `share.js`, `share.css`, `scripts/verify-build.mjs`)만. 실사용(`worker/`)은 아래 설계대로 다음 단계에서 만든다.
+- 상태: **실사용 반영**(사용자 "추천대로 진행해서 실사용까지", 2026-11-29). 8장의 추천 6개를 모두 그대로 정했다.
+- 만든 것: 서버 `GET /api/roster`·`/api/roster/:id`(`worker/api.mjs roster`, `rosterPerson`) + 테스트, 실사용 회원 탭(`views.mjs peopleScreen`·`personScreen`, `membersScreen`의 people 모드), 가상 체험 회원 탭(`screens.js members` people 모드, `share.js personPage`).
+- 시안 뒤 바뀐 것: 같은 날 #131이 운영진 회원 관리 칩을 **Staff·성별·급수·나이대·활동 중지**로 바꿔서, 회원 탭도 그 칩을 그대로 쓴다(활동 중지만 뺌). 운영진 표시는 "운영진" 대신 #131의 **Staff** 알약.
 
 ## 1. 사용 흐름
 
@@ -32,9 +33,9 @@
 | 부분 | 회원 보기 (이번) | 운영진 회원 관리 (#126~#128) | 같은 것 |
 | --- | --- | --- | --- |
 | 목록 | `ul.event-list` 한 목록, 나 → 운영진 → 나머지 | 같음 | 마크업·클래스 |
-| 이름 줄 | `.name-row` = 연두 점(`.me-dot`, 나) + 성별 이름표 + 회색 운영진 알약(`.role-pill`) | 같음 | 그대로 |
+| 이름 줄 | `.name-row` = 연두 점(`.me-dot`, 나) + 성별 이름표 + 회색 Staff 알약(`.role-pill`) | 같음 | 그대로 |
 | 아래 줄 | 급수 · 나이 · **이번 반기 출석 n회** | 급수 · 나이 · 활동 중지 | 형식 |
-| 검색·칩 | 이름 검색 + 칩 "전체 · 운영진" | 이름 검색 + 칩 "전체 · 운영진 · 활동 중지" | `.list-search`, `.filter-chip` |
+| 검색·칩 | 이름 검색("이름 검색 · n명") + 칩 Staff · 성별 · 급수 · 나이대 | 같은 칩 + 활동 중지, 검색 옆 + | 같은 함수 `membersScreen(…, people)` |
 | 머리 버튼 | 없음 | 회원 추가 | — |
 | 줄 누르면 | 출석 현황 페이지(읽기만) | 회원 페이지(고치기) | 손그림 뒤로, `.member-page-title` |
 | 페이지 본문 | 내 기록 카드와 같은 `dl.public-event-facts` | 정보 폼·비밀번호 재설정·운영 권한 | — |
@@ -67,24 +68,24 @@
 | `GET /api/roster/:id` | 같음. `:id`가 이 모임의 **활동 중** 회원이 아니면 404 | `{ member: RosterRow, record: Record }` |
 
 ```text
-RosterRow = { id, name, gender, grade, age, organizer, attended, periods: [count…], rewarded, eligible }
-Record    = memberRecord(...)와 같은 모양에서, 남의 것이면 periods를 날짜 목록이 아닌 개수로
+RosterRow = { id, name, gender, grade, birthYear, organizer, attended, periods: [count…], rewarded, eligible }
+Record    = memberRecord(...)와 같은 모양. 남의 것이면 periods의 각 인정에서 date를 빼고, attendance는 { total }만
 ```
 
-- **`age`**: 서버에서 `birth_year`로 계산해 숫자만(`birth_year`는 보내지 않음). 결정 1이 "출생연도도 보임"이면 `birthYear`로 바꾼다.
+- **나이**: 응답에는 `birthYear`(해만)를 넣고 화면이 나이로 바꿔 보여 준다. 나이는 해에서 그대로 계산되므로 해를 보내도 드러나는 정보는 같고, 운영진 화면의 나이대 칩·`memberFacts`를 그대로 쓸 수 있다.
 - **`attended`**: 이번 반기 출석 수. `attendedMarks`(마무리 확정·세는 일정 종류)와 같은 조건 + 반기 범위.
 - **`periods`·`rewarded`·`eligible`**: 운영진 반기 집계 `progress()`를 그대로 재사용한다(같은 숫자가 두 화면에 나와야 함).
-- 목록 쿼리: `progress()`의 두 쿼리(회원·인정) + 출석 수 집계 하나 = **D1 쿼리 3개를 `db.batch` 한 번**에. 회원 수 n명이어도 쿼리 수는 그대로다.
+- 목록 쿼리: `progress()`(규칙 1 + batch 1) + 회원·출석 batch 1. 회원 수가 늘어도 쿼리 수는 그대로다.
 - `SELECT`는 **칸을 이름으로 고른다**(`m.id, m.name, m.gender, m.grade, m.birth_year, m.organizer`). `memo`, `credential_salt`, `credential_hash`, `credential_version`, `must_change` 같은 칸은 쿼리에 아예 쓰지 않는다(생년월일·PIN은 이 credential 칸에만 해시로 있다). `SELECT *` 금지.
 - 경로 등록: `/api/roster`는 `/api/public` 아래가 아니라 로그인이 필요한 경로이므로 `readBody` 다음, `requireUser` 검사와 함께 둔다(지금 `memberVote`와 같은 자리).
 
 ### 5.2 화면 (`worker/public/views.mjs`, `app.mjs`)
 
-- `memberSections` 4번째: `['record', '내 기록', 'user']` → `['people', '회원', 'users']`. 옛 주소 `#record`는 `#people`로 넘긴다(카톡·즐겨찾기 보존).
-- `peopleScreen(roster, me, { group, query })`: 운영진 `membersScreen`의 행 마크업을 함수 하나로 빼서 두 화면이 같이 쓴다(`memberRow(member, { me, organizer, facts, action })`). 이렇게 하면 가상 체험·실사용·운영진 세 곳이 한 모양에서 갈라지지 않는다.
-- `personScreen(row, record, me)`: 내 기록 카드(`recordCard`)를 `title`·`showDates` 인자로 넓혀 재사용. 나는 날짜 상세(`details.event-past`)까지, 남은 개수만.
-- `app.mjs`: `state.selectedPerson`, 주소 `#people/<id>`, `goTo('people', { personId })`, 검색·칩은 운영진 회원 관리의 `applyFilter`·`.filter-chip` 처리를 그대로(`data-filter="people"`).
-- 로그아웃 버튼(#126): 내 기록 맨 아래에서 **내 출석 현황 페이지 맨 아래**로(결정 4).
+- `memberSections` 4번째: `['record', '내 기록', 'user']` → `['people', '회원', 'users']`. 회원의 옛 주소 `#record`는 `#people/<내 id>`로 넘긴다. 운영진 메뉴의 내 기록(`#record`)은 그대로.
+- `peopleScreen(roster, user, filter)`: 운영진 `membersScreen`에 people 인자를 줘서 그대로 쓴다(+ 버튼·활동 중지 칩·길게 누르기 메뉴 없음, 줄은 `open-person`, 아랫줄에 이번 반기 출석). 로그인 전에는 회색 줄 6개를 흐리게 + 가운데 로그인 알약(일정 탭과 같은 `.locked-view`·`.locked-pill`).
+- `personScreen({ member, record }, user)`: 손그림 뒤로 "회원", 이름(나는 연두 점, Staff 알약), 급수·나이, `recordCard(record, { detail, title: '', attended })`. 나만 날짜 상세·내 로그인(PIN)·로그아웃.
+- `recordCard`의 구간 줄: "7~9월 인정"이 좁은 칸에서 "인 / 정"으로 꺾이던 것을 "7~9월 | 줄서기 인정 n/3회"로 바꿨다(운영진 내 기록에도 적용).
+- `app.mjs`: `state.selectedPerson`·`roster`·`person`, 주소 `#people/<id>`, `goTo('people', { personId })`, `loadPeople`(없는 사람은 목록 + "주소의 회원을 찾지 못해 회원 목록을 열었어요."), 칩·검색은 운영진 회원 관리의 `state.memberFilter`·`applyFilter`를 같이 쓴다.
 
 ### 5.3 테스트 (`worker/api.test.mjs`, `worker/tenancy.test.mjs`)
 
@@ -112,10 +113,10 @@ Record    = memberRecord(...)와 같은 모양에서, 남의 것이면 periods�
 
 ## 7. 가상 체험 시안
 
-- 열기: 가상 체험 → 보기 전환 "회원" → 아래 탭 4번째 **회원**. 주소 `#member-people`, 사람은 `#member-people/m2`. 옛 `#member-record`는 회원 탭으로 넘어간다.
+- 열기: 가상 체험 → 보기 전환 "회원" → 아래 탭 4번째 **회원**. 주소 `#member-people`, 사람은 `#member-people/m2`. 옛 `#member-record`는 회원 탭으로 넘어간다. 실사용은 `#people`, `#people/<id>`.
 - 가상 체험에는 로그인이 없어 **예시 회원 05를 "나"로** 둔다(`share.js` `demoMe`).
 - 줄서기 인정은 가상 체험 규칙(구간 2개 × 목표 3회, `state.js qualification`) 그대로다.
-- 바뀐 파일: `app.js`(탭·주소·검색·칩), `share.js`(`peopleList`, `personPage`), `share.css`(`.member-person-facts`), `scripts/verify-build.mjs`(메뉴 이름 "회원").
+- 바뀐 파일(가상 체험): `app.js`(탭·주소·검색), `screens.js`(`members` people 모드, `clubScreens.peopleScreen`), `share.js`(`peopleList`, `personPage`), `share.css`(`.member-person-facts`), `scripts/verify-build.mjs`(메뉴 이름 "회원").
 
 | 전 | 후 |
 | --- | --- |
@@ -126,16 +127,15 @@ Record    = memberRecord(...)와 같은 모양에서, 남의 것이면 periods�
 
 스크린샷: 휴대폰 터치 프로필(375×812, 2배), 같은 가상 자료.
 
-### 확인한 것 (가상 체험, 브라우저)
-- 목록: 나(연두 점) → 운영진 2명(알약) → 나머지, 활동 중지 1명은 빠져 "전체 24".
-- 검색 "12" → 1명, 칩 "운영진" → 2명, 없는 이름 → 빈 상태 문구, 검색창 초점 유지.
-- 줄 누르면 `#member-people/m2`, 뒤로 "회원"으로 복귀.
-- `npm run verify`, `npm run live:test`(74개) 통과.
+### 확인한 것
+- **로컬 실사용(시험 회원 강진영, 시험 출석 4명·인정 2명):** 로그인 전 흐린 화면 + 알약(스크롤 잠금), 목록(나 → Staff 2 → 나머지, 이번 반기 출석), Staff 칩 → 2명, 나이대 메뉴 40대 → 4명, 검색, 남의 페이지(횟수만, 날짜 상세·로그아웃 없음), 옛 `#record` → 내 페이지(날짜 상세·PIN 만들기·로그아웃), 뒤로 "회원". 운영진 로그인: 회원 관리(+·길게 누르기 줄)와 메뉴의 내 기록 그대로.
+- **가상 체험:** 같은 칩·순서, 검색 중 입력창 초점 유지, Staff 칩 → 2명, 사람 페이지.
+- **테스트:** `npm run live:test` 75개(회원 명단 테스트 1개 추가, 모임 분리 테스트에 회원 명단 항목 추가), `npm run verify`.
 
 ### 확인하지 못한 것
-- 실사용 API·화면(아직 없음), 실제 휴대폰, 데스크톱 폭의 사이드 메뉴 모양.
+- 실제 휴대폰, 데스크톱 폭의 사이드 메뉴 모양.
 
-## 8. 사용자가 정할 것
+## 8. 사용자가 정한 것 (2026-11-29, 모두 추천대로)
 
 | # | 질문 | 후보 | 추천 |
 | --- | --- | --- | --- |

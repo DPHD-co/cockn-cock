@@ -10,7 +10,7 @@
   const toast = document.querySelector('#toast');
   const state = model.load();
   const emptyMemberFilter = {staff:false, inactive:false, gender:'', grade:'', age:''};
-  const ui = {memberQuery:'', memberFilter:{...emptyMemberFilter}, peopleQuery:'', peopleGroup:'all', statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
+  const ui = {memberQuery:'', memberFilter:{...emptyMemberFilter}, statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
   // The live menu names (ROLES.md 3단계: worker/public/views.mjs organizerSections) where the demo has the same screen;
   // 반복 설정 is the demo's own (the live club has 모임 규칙 instead).
   const pages = [
@@ -563,11 +563,6 @@
     const event = state.events.find(item => item.id === id);
     const openTypes = ['event','notice','repeat','vote','attendance','guest','share','actions'];
     if (action === 'open-member') return routeTo(`members/${id || 'new'}`);
-    if (action === 'people-group') {
-      ui.peopleGroup = id;
-      for (const chip of app.querySelectorAll('.filter-chip[data-action="people-group"]')) chip.setAttribute('aria-pressed', String(chip === control));
-      return filterPeople();
-    }
     // 회원 관리's chips (the live membersScreen): Staff and 활동 중지 switch; 성별 · 급수 · 나이대 pick from a short menu.
     if (action === 'toggle-member-filter') {
       ui.memberFilter = {...ui.memberFilter, [id]: !ui.memberFilter[id]};
@@ -802,26 +797,14 @@
     field.reportValidity();
   }
 
-  // 회원 (회원 보기): the name search and the 전체 · 운영진 chips hide rows in place, so typing keeps its focus.
-  function filterPeople() {
-    const query = ui.peopleQuery.trim().toLocaleLowerCase('ko-KR');
-    let shown = 0;
-    for (const row of app.querySelectorAll('.member-people [data-search]')) {
-      row.hidden = !((ui.peopleGroup === 'all' || row.dataset.group === ui.peopleGroup) && row.dataset.search.toLocaleLowerCase('ko-KR').includes(query));
-      if (!row.hidden) shown++;
-    }
-    const empty = app.querySelector('[data-people-empty]');
-    if (empty) empty.hidden = shown > 0;
-  }
   function filterMembers(input) {
-    if (input.dataset.filter === 'people-query') {
-      ui.peopleQuery = input.value;
-      return filterPeople();
-    }
     if (input.dataset.filter !== 'member-query') return;
     ui.memberQuery = input.value;
     const view = document.createElement('template');
-    view.innerHTML = window.clubScreens.renderScreen(currentRoute,state,ui,helpers);
+    // 회원 관리 or the members' 회원 탭 (the same list, share.js renderMember).
+    view.innerHTML = currentRoute.page === 'member-people'
+      ? window.clubShare.renderMember(currentRoute, state, {...helpers, publicReceipts:ui.publicReceipts, ui})
+      : window.clubScreens.renderScreen(currentRoute,state,ui,helpers);
     app.querySelector('.member-rows').replaceWith(view.content.querySelector('.member-rows'));
   }
   document.addEventListener('input', ev => {

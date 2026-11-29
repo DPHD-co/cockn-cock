@@ -269,13 +269,16 @@
       if (kind === 'grade') return gradeChoices().filter(([value]) => value && state.members.some(member => member.grade === value));
       return [...new Set(state.members.map(member => ageBand(member, year)).filter(Boolean))].sort().map(band => [band, ageWord(band)]);
     }
-    function members(state, ui) {
+    // people: the members' 회원 탭 (the live peopleScreen, membersScreen in people mode) — active members only, me first
+    // with the lime dot, no + and no 활동 중지, a row opens that person's 출석 현황 and carries this half's 출석.
+    function members(state, ui, people = null) {
       const query = ui.memberQuery.trim().toLocaleLowerCase('ko-KR');
       const f = ui.memberFilter;
       const year = Number(today.slice(0, 4));
       const staff = member => member.role === '운영진';
-      const filtered = state.members.map((member, index) => ({ member, index }))
-        .sort((a, b) => (staff(a.member) ? 0 : 1) - (staff(b.member) ? 0 : 1) || a.index - b.index)
+      const rank = member => people && member.id === people.me ? 0 : staff(member) ? 1 : 2;
+      const filtered = state.members.filter(member => !people || member.status === 'active').map((member, index) => ({ member, index }))
+        .sort((a, b) => rank(a.member) - rank(b.member) || a.index - b.index)
         .map(({ member }) => member)
         .filter(member => (!f.staff || staff(member)) && (!f.inactive || member.status !== 'active') && (!f.gender || member.gender === f.gender)
           && (!f.grade || member.grade === f.grade) && (!f.age || ageBand(member, year) === f.age) && member.name.toLocaleLowerCase('ko-KR').includes(query));
@@ -285,15 +288,18 @@
         const picked = f[kind] ? (memberFilterChoices(state, kind).find(([value]) => value === f[kind])?.[1] ?? f[kind]) : filterKinds[kind];
         return `<button type="button" class="filter-chip filter-chip-menu" data-action="open-actions" data-id="${kind}" data-kind="member-filter" aria-pressed="${Boolean(f[kind])}" aria-haspopup="dialog">${e(picked)}</button>`;
       };
-      const inactive = state.members.some(member => member.status !== 'active');
-      const controls = `<div class="search-add"><label class="search-field">${icon('search')}<input type="search" data-filter="member-query" aria-label="이름 검색" placeholder="이름 검색 · ${state.members.length}명" value="${e(ui.memberQuery)}"></label>
-        <button class="btn btn-secondary btn-icon" type="button" data-action="open-member" aria-label="회원 추가" title="회원 추가">${icon('plus', 20)}</button></div>
-        <div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('gender')}${choose('grade')}${choose('age')}${inactive || f.inactive ? toggle('inactive', '활동 중지') : ''}</div>`;
+      const inactive = !people && state.members.some(member => member.status !== 'active');
+      const count = people ? state.members.filter(member => member.status === 'active').length : state.members.length;
+      const controls = `<div class="search-add"><label class="search-field">${icon('search')}<input type="search" data-filter="member-query" aria-label="이름 검색" placeholder="이름 검색 · ${count}명" value="${e(ui.memberQuery)}"></label>
+        ${people ? '' : `<button class="btn btn-secondary btn-icon" type="button" data-action="open-member" aria-label="회원 추가" title="회원 추가">${icon('plus', 20)}</button>`}</div>
+        <div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('gender')}${choose('grade')}${choose('age')}${inactive || (!people && f.inactive) ? toggle('inactive', '활동 중지') : ''}</div>`;
       const rows = filtered.map(member => {
-        const marks = [...memberFacts(member, year), member.status === 'active' ? '' : '활동 중지'].filter(Boolean).join(' · ');
-        return `<li><button class="event-link member-row" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 정보"><span><span class="name-row">${memberNameTag(member, e)}${staff(member) ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
+        const marks = [...memberFacts(member, year), member.status === 'active' ? '' : '활동 중지', people ? `이번 반기 출석 ${people.attended(member)}회` : ''].filter(Boolean).join(' · ');
+        const open = people ? `class="event-link" type="button" data-route="member-people/${e(member.id)}" aria-label="${e(member.name)} 출석 현황"`
+          : `class="event-link member-row" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 정보"`;
+        return `<li><button ${open}><span><span class="name-row">${people && member.id === people.me ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${memberNameTag(member, e)}${staff(member) ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
       });
-      return `<h1 class="sr-only">회원 관리</h1><div class="list-search">${controls}</div>`
+      return `<h1 class="sr-only"${people ? ' tabindex="-1"' : ''}>${people ? '회원' : '회원 관리'}</h1><div class="list-search">${controls}</div>`
         + `<div class="member-rows">${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : '<p class="muted home-empty">조건에 맞는 회원이 없어요.</p>'}</div>`;
     }
 
@@ -561,6 +567,10 @@
   }
 
   window.clubScreens = {
+    // The members' 회원 탭 (share.js renderMember): the same list as 회원 관리, read only.
+    peopleScreen(state, ui, helpers, people) {
+      return `<div class="plain-page">${makeView(helpers).members(state, ui, people)}</div>`;
+    },
     renderScreen(route, state, ui, helpers) {
       const view = makeView(helpers);
       const content = {

@@ -191,10 +191,9 @@
     return `<div class="public-share-page member-page">${back ? `<a class="member-back" href="#${escape(back[0])}" data-route="${escape(back[0])}">${back[1]}</a>` : ''}${content}</div>`;
   }
 
-  // 회원 (회원 보기 네 번째 탭, 시안: docs/superpowers/plans/2026-11-29-member-roster.md). The same one list as the
-  // organisers' 회원 관리 (screens.js members, live membersScreen) without memos, birthdays, 활동 중지 members or edit
-  // buttons: me first with the lime dot, then the 운영진 with their grey pill, then everyone else; the name search and
-  // 전체 · 운영진 chips narrow it. A row opens that person's 출석 현황 (#member-people/<id>), the same card as 내 기록.
+  // 회원 (회원 보기 네 번째 탭, docs/superpowers/plans/2026-11-29-member-roster.md): the organisers' 회원 관리 list read
+  // only (screens.js members in people mode, the live peopleScreen) — no memos, birthdays, 활동 중지 members or edit
+  // buttons. A row opens that person's 출석 현황 (#member-people/<id>), the same card as 내 기록.
   // The 가상 체험 has no sign-in, so 예시 회원 05 stands for "me".
   const demoMe = 'm5';
   function halfOf(day) {
@@ -207,28 +206,7 @@
     return state.events.filter(event => event.finalized && event.date >= start && event.date < end && event.attendance?.[member.id] === 'present').length;
   }
   function peopleList(state, helpers, ui) {
-    const { escape, flowNow } = helpers;
-    const label = window.clubMemberLabel;
-    const year = Number(flowNow.day.slice(0, 4));
-    const people = state.members.filter(member => member.status === 'active');
-    const rank = member => member.id === demoMe ? 0 : member.role === '운영진' ? 1 : 2;
-    const ordered = people.map((member, index) => ({ member, index })).sort((a, b) => rank(a.member) - rank(b.member) || a.index - b.index).map(({ member }) => member);
-    const group = ui.peopleGroup ?? 'all';
-    const query = (ui.peopleQuery ?? '').trim().toLocaleLowerCase('ko-KR');
-    const rows = ordered.map(member => {
-      const organizer = member.role === '운영진';
-      const facts = [...label.memberFacts(member, year), `이번 반기 출석 ${attendedThisHalf(state, member, flowNow.day)}회`];
-      const shown = (group === 'all' || (group === 'organizer' && organizer)) && member.name.toLocaleLowerCase('ko-KR').includes(query);
-      return `<li data-search="${escape(member.name)}" data-group="${organizer ? 'organizer' : 'member'}"${shown ? '' : ' hidden'}><button type="button" class="event-link" data-route="member-people/${escape(member.id)}" aria-label="${escape(member.name)} 출석 현황"><span><span class="name-row">${member.id === demoMe ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${label.memberNameTag(member, escape)}${organizer ? '<span class="role-pill">운영진</span>' : ''}</span>
-        <small>${escape(facts.join(' · '))}</small></span>${helpers.icon('chevron-right', 18)}</button></li>`;
-    });
-    const counts = { all: people.length, organizer: people.filter(member => member.role === '운영진').length };
-    const chips = [['all', '전체'], ['organizer', '운영진']].map(([value, name]) => `<button type="button" class="filter-chip" data-action="people-group" data-id="${value}" aria-pressed="${group === value}">${name} <span>${counts[value]}</span></button>`).join('');
-    const empty = !rows.some(row => !row.includes(' hidden><button'));
-    return `<div class="plain-page member-people"><h1 class="sr-only" tabindex="-1">회원</h1>
-      <div class="list-search"><label class="search-field">${helpers.icon('search', 18)}<input type="search" data-filter="people-query" aria-label="회원 이름 검색" placeholder="이름 검색" value="${escape(ui.peopleQuery ?? '')}" maxlength="80" autocomplete="off"></label>
-      <div class="filter-chips" role="group" aria-label="회원 걸러 보기">${chips}</div></div>
-      <ul class="event-list">${rows.join('')}</ul><p class="empty-state" role="status" data-people-empty${empty ? '' : ' hidden'}>조건에 맞는 회원이 없어요.</p></div>`;
+    return window.clubScreens.peopleScreen(state, ui, helpers, { me: demoMe, attended: member => attendedThisHalf(state, member, helpers.flowNow.day) });
   }
   // One person's 출석 현황: name (and 운영진), 급수 · 나이, then the 내 기록 card: 콕 수령, each 구간's 줄서기 인정 against the
   // goal, and this half's 출석. Nothing else of theirs (memo, birthday, number) is in it.
@@ -242,7 +220,7 @@
     const goal = 3;
     const period = (range, count) => `<div><dt>${escape(range)}</dt><dd>줄서기 인정 ${count}/${goal}회 · <strong>${count >= goal ? '목표 달성' : `${goal - count}회 남음`}</strong></dd></div>`;
     const facts = window.clubMemberLabel.memberFacts(member, year);
-    return memberPage(`<h1 tabindex="-1" class="member-page-title"><span class="name-row">${member.id === demoMe ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${escape(member.name)}${member.role === '운영진' ? '<span class="role-pill">운영진</span>' : ''}</span></h1>
+    return memberPage(`<h1 tabindex="-1" class="member-page-title"><span class="name-row">${member.id === demoMe ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${escape(member.name)}${member.role === '운영진' ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
       ${facts.length ? `<p class="member-person-facts">${escape(facts.join(' · '))}</p>` : ''}
       <section class="public-share-card member-list member-record-card" aria-labelledby="person-record"><div class="public-share-content">
         <h2 id="person-record" class="sr-only">${escape(credits.period)} 출석 현황</h2>

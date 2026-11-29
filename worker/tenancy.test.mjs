@@ -292,6 +292,10 @@ test('two clubs in the one database never read or change each other\'s records',
   assert.deepEqual(listB.members.map(row => row.id).sort(), [b.member.id, ...organizersB].sort());
   assert.deepEqual(listB.events.map(row => row.id), [b.event.id]);
   assert.deepEqual(listB.notices.map(row => row.id), [b.notice.id]);
+  // 회원 명단 (members' 회원 탭): B's member sees B's people only, and A's member is not found from B.
+  const rosterB = await (await request(second, '/roster', { cookie: memberBCookie })).json();
+  assert.deepEqual(rosterB.members.map(row => row.id).sort(), [b.member.id, ...organizersB].sort());
+  assert.equal((await request(second, '/roster/' + a.member.id, { cookie: memberBCookie })).status, 404);
   const progressB = await (await b.admin('/admin/progress?year=2026&half=2')).json();
   assert.deepEqual(progressB.members.map(row => row.id).sort(), [b.member.id, ...organizersB].sort());
   // Rosters are filled when an event or a member is added: only from the same club (its organiser is a member there).
