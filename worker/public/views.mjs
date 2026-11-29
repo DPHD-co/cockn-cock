@@ -445,22 +445,25 @@ function attendanceMonths(year, { months, total }) {
 }
 
 // 내 기록: this member's 출석 and row of this half's 반기 집계 (progressScreen), so they need not ask an organiser.
-function recordCard(record) {
+// detail: the dates (출석·인정 상세) — only on one's own record; someone else's 출석 현황 is counts (worker/api.mjs
+// rosterPerson). title: 내 기록, or '' when the person's name heads the page. attended: this half's 출석, on the 회원 탭.
+function recordCard(record, { detail = true, title = '내 기록', attended = null } = {}) {
   if (!record) return '';
   const months = periodMonths(record.half, record.periods.length);
   const reward = record.rewarded ? '수령 완료' : record.eligible ? '수령 대상' : '미수령';
   return `<section class="public-share-card member-list member-record-card" aria-labelledby="member-record"><div class="public-share-content">
-    <h1 id="member-record" tabindex="-1">내 기록</h1>
+    ${title ? `<h1 id="member-record" tabindex="-1">${esc(title)}</h1>` : `<h2 id="member-record" class="sr-only">${record.year}년 ${record.half === 1 ? '상반기' : '하반기'} 출석 현황</h2>`}
     <dl class="public-event-facts"><div><dt>콕 수령</dt><dd><strong>${reward}</strong></dd></div>
       ${record.periods.map((marks, index) => {
         const remaining = Math.max(0, record.goal - marks.length);
-        return `<div><dt>${months[index]} 인정</dt><dd>${marks.length}/${record.goal}회 · <strong>${remaining ? `${remaining}회 남음` : '목표 달성'}</strong></dd></div>`;
-      }).join('')}</dl>
+        // The 구간 alone names the row ("7~9월 인정" broke into "인 / 정" in the narrow name column).
+        return `<div><dt>${months[index]}</dt><dd>줄서기 인정 ${marks.length}/${record.goal}회 · <strong>${remaining ? `${remaining}회 남음` : '목표 달성'}</strong></dd></div>`;
+      }).join('')}${attended === null ? '' : `<div><dt>출석</dt><dd>이번 반기 ${attended}회</dd></div>`}</dl>
     <p class="public-form-note">${record.year}년 ${record.half === 1 ? '상반기' : '하반기'} · 확정된 일정의 기록이에요.</p>
-    <details class="event-past"><summary>출석·인정 상세</summary>
+    ${detail ? `<details class="event-past"><summary>출석·인정 상세</summary>
     ${attendanceMonths(record.year, record.attendance)}
     ${record.periods.map((marks, index) => markSlots(periodName(record.periods.length, index), months[index], marks, record.goal)).join('')}
-    </details></div></section>`;
+    </details>` : ''}</div></section>`;
 }
 
 // One event or notice in the member lists (홈, 일정, 공지); the whole row opens it in the shell.
@@ -556,6 +559,33 @@ export function memberRecordScreen({ record }, user = null) {
     + '<div class="member-logout"><button type="button" class="share-button share-button--secondary" data-action="logout">로그아웃</button></div>');
 }
 
+// 회원 탭 (사용자 결정 2026-11-29, docs/superpowers/plans/2026-11-29-member-roster.md): the club's active members in the
+// organisers' 회원 관리 list (membersScreen, people mode). Before sign-in the list waits behind frosted glass with the
+// 로그인 pill in the middle, as the 일정 탭 does; there is nothing of anyone's to blur, so grey rows stand in for it.
+export function peopleScreen(roster, user, filter) {
+  if (!user) {
+    const rows = Array.from({ length: 6 }, () => '<li><span class="event-link"><span><span class="member-locked-bar"></span></span></span></li>').join('');
+    return `<div class="plain-page"><h1 tabindex="-1" class="sr-only">회원</h1><div class="locked-view" inert>
+      <div class="list-search"><label class="search-field">${icon('search', 18)}<input type="search" aria-label="회원 이름 검색" placeholder="이름 검색"></label></div>
+      <ul class="event-list">${rows}</ul></div>
+      <button type="button" class="locked-pill" data-action="sign-in">${icon('lock')}로그인해야 볼 수 있어요</button></div>`;
+  }
+  const members = roster.members.map(member => ({ ...member, active: true }));
+  return membersScreen(members, members.filter(member => member.organizer), user.id, filter, true);
+}
+
+// One person's 출석 현황 (#people/:id): back to 회원, the name (my lime dot, the Staff pill), 급수 · 나이, then the 내 기록
+// card — counts for anyone, the dates and 내 로그인 · 로그아웃 only on my own (사용자 결정 2026-11-29).
+export function personScreen({ member, record }, user) {
+  const self = member.id === user.id;
+  const facts = memberFacts(member, Number(today().slice(0, 4)));
+  return memberPage(`<h1 tabindex="-1" class="member-page-title"><span class="name-row">${self ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${esc(member.name)}${member.organizer ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
+    ${facts.length ? `<p class="member-person-facts">${esc(facts.join(' · '))}</p>` : ''}
+    ${recordCard(record, { detail: self, title: '', attended: member.attended })}
+    ${self ? pinCard(user) + '<div class="member-logout"><button type="button" class="share-button share-button--secondary" data-action="logout">로그아웃</button></div>' : ''}`,
+  { back: ['people', '회원'] });
+}
+
 export function loginForm(name, numberStep) {
   const label = numberStep ? '번호 6자리' : '성함';
   const input = !numberStep
@@ -599,7 +629,8 @@ const organizerSections = [
   ['home', '홈', 'home'], ['event', '일정', 'calendar'], ['notices', '공지', 'megaphone'],
   ['members', '회원 관리', 'users'], ['progress', '반기 집계', 'chart'], ['rules', '모임 규칙', 'sliders'], ['record', '내 기록', 'user'],
 ];
-const memberSections = [['home', '홈', 'home'], ['event', '일정', 'calendar'], ['notices', '공지', 'megaphone'], ['record', '내 기록', 'user']];
+// 회원 (사용자 결정 2026-11-29): the members' fourth tab is the club's 회원 명단; 내 기록 is their own row in it.
+const memberSections = [['home', '홈', 'home'], ['event', '일정', 'calendar'], ['notices', '공지', 'megaphone'], ['people', '회원', 'users']];
 
 // The 운영 메뉴 open with the 운영 권한 and the member's own number (ROLES.md 계정·데이터); the API refuses them otherwise.
 export function operating(user) {
@@ -1211,20 +1242,25 @@ export function memberRowMenu(member, organizer, me) {
   ].join('')}</div>`;
 }
 
-export function membersScreen(members, organizers = [], me = null, filter = emptyMemberFilter) {
+// people: the members' 회원 탭 (peopleScreen) reads the same list — no + and no 활동 중지 (only active members come),
+// rows open that person's 출석 현황 instead of 회원 정보 and carry this half's 출석 under the name.
+export function membersScreen(members, organizers = [], me = null, filter = emptyMemberFilter, people = null) {
   const organizerIds = new Set(organizers.map(organizer => organizer.id));
   const rank = member => member.id === me ? 0 : organizerIds.has(member.id) ? 1 : 2;
   const ordered = members.map((member, index) => ({ member, index })).sort((a, b) => rank(a.member) - rank(b.member) || a.index - b.index);
   const year = Number(today().slice(0, 4));
-  const matches = (member, staff) => (!filter.staff || staff) && (!filter.inactive || !member.active)
+  // The 회원 탭 has no 활동 중지 chip: a 활동 중지 filter left on in 회원 관리 does not empty it.
+  const matches = (member, staff) => (!filter.staff || staff) && (people || !filter.inactive || !member.active)
     && (!filter.gender || member.gender === filter.gender) && (!filter.grade || member.grade === filter.grade)
     && (!filter.age || ageBand(member, year) === filter.age);
   // On the name's line: a lime dot before my own name, a grey Staff pill after an organiser's; under it 급수 · 나이 and
   // 활동 중지 when so.
   const rows = ordered.map(({ member }) => {
     const staff = organizerIds.has(member.id);
-    const facts = [...memberFacts(member, year), member.active ? '' : '활동 중지'].filter(Boolean);
-    return `<li data-search="${esc(member.name)}" data-staff="${staff}" data-active="${member.active}" data-gender="${esc(member.gender ?? '')}" data-grade="${esc(member.grade ?? '')}" data-age="${ageBand(member, year)}"${matches(member, staff) ? '' : ' hidden'}><button type="button" class="event-link member-row" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 정보"><span><span class="name-row">${member.id === me ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${memberNameTag(member, esc)}${staff ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>
+    const facts = [...memberFacts(member, year), member.active ? '' : '활동 중지', people ? `이번 반기 출석 ${member.attended ?? 0}회` : ''].filter(Boolean);
+    const open = people ? `class="event-link" data-action="open-person" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 출석 현황"`
+      : `class="event-link member-row" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 정보"`;
+    return `<li data-search="${esc(member.name)}" data-staff="${staff}" data-active="${member.active}" data-gender="${esc(member.gender ?? '')}" data-grade="${esc(member.grade ?? '')}" data-age="${ageBand(member, year)}"${matches(member, staff) ? '' : ' hidden'}><button type="button" ${open}><span><span class="name-row">${member.id === me ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${memberNameTag(member, esc)}${staff ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span>
     ${facts.length ? `<small>${esc(facts.join(' · '))}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
   });
   const inactive = members.some(member => !member.active);
@@ -1235,11 +1271,11 @@ export function membersScreen(members, organizers = [], me = null, filter = empt
     const picked = filter[kind] ? (memberFilterChoices(members, kind).find(([value]) => value === filter[kind])?.[1] ?? filter[kind]) : filterKinds[kind];
     return `<button type="button" class="filter-chip filter-chip-menu" data-action="member-filter-menu" data-id="${kind}" aria-pressed="${Boolean(filter[kind])}" aria-haspopup="dialog">${esc(picked)}</button>`;
   };
-  const chips = `<div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('gender')}${choose('grade')}${choose('age')}${inactive || filter.inactive ? toggle('inactive', '활동 중지') : ''}</div>`;
+  const chips = `<div class="filter-chips" role="group" aria-label="회원 걸러 보기">${toggle('staff', '<span lang="en">Staff</span>')}${choose('gender')}${choose('grade')}${choose('age')}${!people && (inactive || filter.inactive) ? toggle('inactive', '활동 중지') : ''}</div>`;
   // + beside the search (사용자 요청 2026-11-29: 회원 추가 took a row of its own); the count lives in the search's hint.
   const searchRow = `<div class="search-add"><label class="search-field">${icon('search', 18)}<input type="search" data-filter="members" aria-label="회원 이름 검색" placeholder="이름 검색 · ${members.length}명" maxlength="80" autocomplete="off"></label>
-    ${button(icon('plus', 20), 'new-member', { css: 'secondary btn-icon', label: '회원 추가' })}</div>`;
-  return `<div class="plain-page"><h1 tabindex="-1" class="sr-only">회원 관리</h1>
+    ${people ? '' : button(icon('plus', 20), 'new-member', { css: 'secondary btn-icon', label: '회원 추가' })}</div>`;
+  return `<div class="plain-page"><h1 tabindex="-1" class="sr-only">${people ? '회원' : '회원 관리'}</h1>
     <div class="list-search">${searchRow}${chips}</div>
     ${rows.length ? `<ul class="event-list">${rows.join('')}</ul><p class="empty-state" role="status" data-filter-empty${rows.some(row => !row.includes(' hidden><button')) ? ' hidden' : ''}>조건에 맞는 회원이 없어요.</p>` : '<p class="muted home-empty">등록된 회원이 없습니다.</p>'}</div>`;
 }

@@ -18,7 +18,8 @@
     ['members','회원 관리','users'], ['stats','반기 집계','chart'], ['repeat','반복 설정','repeat']
   ];
   // 회원 보기: the live member menus (memberSections). The demo has no sign-in, so the top bar switches between views.
-  const memberPages = [['member','홈','home'], ['member-events','일정','calendar'], ['member-notices','공지','megaphone'], ['member-record','내 기록','user']];
+  // 회원 (시안 2026-11-29): the fourth tab is the club's 회원 명단 with each person's 출석 현황; 내 기록 is my own row in it.
+  const memberPages = [['member','홈','home'], ['member-events','일정','calendar'], ['member-notices','공지','megaphone'], ['member-people','회원','users']];
   // 'members' (회원 관리) is an organiser page: only 'member' and 'member-…' are the member view.
   const memberView = route => route.page === 'member' || route.page.startsWith('member-') || route.page.startsWith('public-');
   const paths = {
@@ -90,6 +91,9 @@
     if (page === 'event' || page === 'public-notice' || page === 'public-vote') return {page, id, tab:['attendance','settlement'].includes(tab) ? tab : 'poll'};
     // #members/:id one member's page, #members/new 회원 추가 (the live memberScreen: a page, not a dialog).
     if (page === 'members' && id) return {page, id};
+    if (page === 'member-people' && id) return {page, id};
+    // The old 내 기록 address opens the 회원 tab, with my own row first in it.
+    if (page === 'member-record') return {page:'member-people'};
     return {page:[...pages, ...memberPages].some(([key]) => key === page) ? page : 'home'};
   }
   function routeTo(target) {
@@ -266,7 +270,7 @@
     const content = app.querySelector('#main-content');
     if (arrive) content.dataset.arrive = arrive;
     else delete content.dataset.arrive;
-    content.innerHTML = member ? window.clubShare.renderMember(currentRoute, state, {...helpers, publicReceipts:ui.publicReceipts})
+    content.innerHTML = member ? window.clubShare.renderMember(currentRoute, state, {...helpers, publicReceipts:ui.publicReceipts, ui})
       : currentRoute.page === 'home' ? renderHome()
       : window.clubScreens.renderScreen(currentRoute, state, ui, helpers);
     // The check just made was drawn once (screens.js attendance); a later redraw shows it as it is.
@@ -795,7 +799,10 @@
     if (input.dataset.filter !== 'member-query') return;
     ui.memberQuery = input.value;
     const view = document.createElement('template');
-    view.innerHTML = window.clubScreens.renderScreen(currentRoute,state,ui,helpers);
+    // 회원 관리 or the members' 회원 탭 (the same list, share.js renderMember).
+    view.innerHTML = currentRoute.page === 'member-people'
+      ? window.clubShare.renderMember(currentRoute, state, {...helpers, publicReceipts:ui.publicReceipts, ui})
+      : window.clubScreens.renderScreen(currentRoute,state,ui,helpers);
     app.querySelector('.member-rows').replaceWith(view.content.querySelector('.member-rows'));
   }
   document.addEventListener('input', ev => {

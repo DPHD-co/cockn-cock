@@ -3,7 +3,7 @@ import {
   accountActions, adminHome, adminMenu, adminShell, appSections, attendanceForm, attendanceRow, attendanceCount, brand, button,
   countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, homeFlows, homeNow, noticeMenu,
   icon, loader, loadingPage, menuIcon, messagePage,
-  guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberFilterMenu, memberNoticesScreen, memberRowMenu, memberScreen, emptyMemberFilter, resetBirthdayForm, memberRecordScreen, membersScreen,
+  guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberFilterMenu, memberNoticesScreen, memberRowMenu, memberScreen, emptyMemberFilter, resetBirthdayForm, memberRecordScreen, membersScreen, peopleScreen, personScreen,
   memberVoteScreen, noticeForm, noticeScreen, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
   rulesScreen, sharePreview, today, voteRoster, voteShareAction, voteSummary,
 } from './views.mjs';
@@ -72,6 +72,9 @@ const state = {
   section: 'home',
   selectedEvent: null,
   selectedMember: null,
+  selectedPerson: null,
+  roster: null,
+  person: null,
   memberDetail: null,
   selectedNotice: null,
   eventTab: null,
@@ -180,8 +183,10 @@ function readHash() {
       return '';
     }
   });
+  // 내 기록's old address (#record) is my own row of the members' 회원 탭 now (views.mjs memberSections).
+  if (section === 'record' && appSections(state.user).some(([name]) => name === 'people')) return { section: 'people', itemId: state.user?.id ?? 'me', tab: null };
   if (!appSections(state.user).some(([name]) => name === section)) return { section: 'home', itemId: null, tab: null };
-  const item = (section === 'event' || section === 'notices' || section === 'members') && itemId ? itemId : null;
+  const item = (section === 'event' || section === 'notices' || section === 'members' || section === 'people') && itemId ? itemId : null;
   return { section, itemId: item, tab: section === 'event' && item && operating(state.user) && sessionTabNames.includes(tab) ? tab : null };
 }
 
@@ -194,19 +199,22 @@ function applyHash() {
   if (section === 'notices') state.selectedNotice = itemId;
   // #members/:id one member's page, #members/new the 회원 추가 page (사용자 결정 2026-11-29: a page, not a dialog).
   if (section === 'members') state.selectedMember = itemId;
+  // #people the members' 회원 탭, #people/:id one person's 출석 현황.
+  if (section === 'people') state.selectedPerson = itemId;
 }
 
 function writeHash({ replace = false } = {}) {
   const hash = state.section === 'event' && state.selectedEvent ? `#event/${id(state.selectedEvent)}${state.eventTab ? `/${state.eventTab}` : ''}`
     : state.section === 'notices' && state.selectedNotice ? `#notices/${id(state.selectedNotice)}`
-    : state.section === 'members' && state.selectedMember ? `#members/${id(state.selectedMember)}` : `#${state.section}`;
+    : state.section === 'members' && state.selectedMember ? `#members/${id(state.selectedMember)}`
+    : state.section === 'people' && state.selectedPerson ? `#people/${id(state.selectedPerson)}` : `#${state.section}`;
   if (location.hash !== hash) history[replace ? 'replaceState' : 'pushState'](null, '', hash);
 }
 
 function noteLostEvent() {
   if (lostMember) {
     lostMember = false;
-    showMessage('주소의 회원을 찾지 못해 회원 관리를 열었어요.');
+    showMessage(state.section === 'people' ? '주소의 회원을 찾지 못해 회원 목록을 열었어요.' : '주소의 회원을 찾지 못해 회원 관리를 열었어요.');
   }
   if (!lostEvent) return;
   lostEvent = false;
@@ -294,6 +302,8 @@ async function load() {
       }
     } else if (state.section === 'notices' && state.selectedNotice) {
       ({ notice: state.notice } = await request(`/api/public/notice/${id(state.selectedNotice)}`));
+    } else if (state.section === 'people') {
+      await loadPeople();
     } else {
       state.listing = await request('/api/public');
     }
@@ -341,6 +351,31 @@ async function load() {
   if (state.section === 'members') await loadMember();
 }
 
+// The members' 회원 탭 (worker/api.mjs roster): the list, or one person's 출석 현황. Nothing before sign-in (the tab
+// shows its locked view); a person the club no longer lists opens the list with a line saying so.
+async function loadPeople() {
+  if (!state.user) {
+    Object.assign(state, { roster: null, person: null });
+    return;
+  }
+  // #people/me (내 기록's old address opened before sign-in) is my own page once signed in.
+  if (state.selectedPerson === 'me') state.selectedPerson = state.user.id;
+  // What was shown stays until the new answer arrives: a failed request leaves the list as it was (goTo restores the
+  // address), and its chips keep working.
+  if (!state.selectedPerson) {
+    state.roster = await request('/api/roster');
+    return;
+  }
+  try {
+    state.person = await request(`/api/roster/${id(state.selectedPerson)}`);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    state.selectedPerson = null;
+    lostMember = true;
+    state.roster = await request('/api/roster');
+  }
+}
+
 // One member's page: a member the address names but the club no longer has opens the 회원 명단 instead.
 async function loadMember() {
   state.memberDetail = null;
@@ -360,6 +395,7 @@ function sectionScreen(voteSaved) {
   const month = state.calendarMonth ?? koreanNow().day.slice(0, 7);
   if (section === 'notices' && state.selectedNotice) return noticeScreen(state.notice);
   if (section === 'record') return memberRecordScreen(state.listing, user);
+  if (section === 'people') return user && state.selectedPerson && state.person ? personScreen(state.person, user) : peopleScreen(user ? state.roster : null, user, state.memberFilter);
   if (!operating(user)) {
     if (section === 'event') {
       return state.selectedEvent ? memberVoteScreen(state.event, state.vote, state.eligible, voteSaved, Boolean(user))
@@ -415,7 +451,7 @@ function clearProtectedView() {
   navigationVersion++;
   busy = false;
   Object.assign(state, {
-    user: null, section: 'home', selectedEvent: null, selectedMember: null, memberDetail: null, selectedNotice: null, eventTab: null, admin: null, upcoming: null, last: null, listing: { events: [], notices: [] },
+    user: null, section: 'home', selectedEvent: null, selectedMember: null, memberDetail: null, selectedPerson: null, roster: null, person: null, selectedNotice: null, eventTab: null, admin: null, upcoming: null, last: null, listing: { events: [], notices: [] },
     detail: null, event: null, notice: null, vote: null, eligible: false, progress: [], progressGender: 'all', memberFilter: { ...emptyMemberFilter }, calendarMonth: null, calendarDate: '', memberCalendar: null,
   });
   eventSnapshot = null;
@@ -753,17 +789,18 @@ function submitCompleteCode(input) {
 
 // Moves to a section, event, notice or tab. Only a new section, event or notice is fetched; a tab change redraws what is
 // already here. list: the 일정 list (#event) rather than an event; noticeId: one notice (#notices/:id), null for the list.
-async function goTo(section, { eventId = null, noticeId = null, memberId = null, tab = null, push = true, list = false } = {}) {
-  const previous = { section: state.section, selectedEvent: state.selectedEvent, selectedNotice: state.selectedNotice, selectedMember: state.selectedMember, eventTab: state.eventTab,
+async function goTo(section, { eventId = null, noticeId = null, memberId = null, personId = null, tab = null, push = true, list = false } = {}) {
+  const previous = { section: state.section, selectedEvent: state.selectedEvent, selectedNotice: state.selectedNotice, selectedMember: state.selectedMember, selectedPerson: state.selectedPerson, eventTab: state.eventTab,
     calendarMonth: state.calendarMonth, calendarDate: state.calendarDate };
   const reload = section !== previous.section
     || (section === 'event' && (list ? previous.selectedEvent !== null : eventId !== null && eventId !== previous.selectedEvent))
     || (section === 'notices' && noticeId !== previous.selectedNotice)
-    || (section === 'members' && memberId !== previous.selectedMember);
+    || (section === 'members' && memberId !== previous.selectedMember)
+    || (section === 'people' && personId !== previous.selectedPerson);
   // A later menu (or deeper: an event, a notice) comes in from the right, an earlier one (or back to a list) from the left.
   const order = appSections(state.user).map(([name]) => name);
   const step = order.indexOf(section) - order.indexOf(previous.section);
-  const arrive = step > 0 || (!step && !list && (eventId || noticeId || memberId)) ? 'next' : 'back';
+  const arrive = step > 0 || (!step && !list && (eventId || noticeId || memberId || personId)) ? 'next' : 'back';
   if (section !== previous.section) Object.assign(state, { calendarMonth: null, calendarDate: '' });
   state.section = section;
   state.eventTab = section === 'event' ? tab : null;
@@ -773,6 +810,7 @@ async function goTo(section, { eventId = null, noticeId = null, memberId = null,
   if (list) state.selectedEvent = null;
   if (section === 'notices') state.selectedNotice = noticeId;
   if (section === 'members') state.selectedMember = memberId;
+  if (section === 'people') state.selectedPerson = personId;
   if (reload) {
     try {
       await load();
@@ -833,7 +871,7 @@ async function doAction(action, itemId, tab) {
       writeHash({ replace: true });
       showMessage('로그아웃했어요.');
       // 로그인 on the page left behind: 내 기록's empty card at any width, else 홈's card on a phone or the sidebar's.
-      (main.querySelector('.member-empty [data-action="sign-in"]')
+      (main.querySelector('.member-empty [data-action="sign-in"]') ?? main.querySelector('.locked-pill')
         ?? main.querySelector(desktopNavigation.matches ? '.sidebar-user[data-action="sign-in"]' : '.member-sign-in [data-action="sign-in"]'))?.focus({ preventScroll: true });
       break;
     // Keep the public screen in place while the member signs in over it.
@@ -869,7 +907,7 @@ async function doAction(action, itemId, tab) {
       const eventId = action === 'open-event' ? itemId : null;
       // 일정 in the menu opens the list, a session its detail (FLOW.md 5), 공지 the list; the screen already shown stays.
       const same = state.section === section
-        && (section === 'event' ? state.selectedEvent === eventId : section === 'members' ? !state.selectedMember : section !== 'notices' || !state.selectedNotice);
+        && (section === 'event' ? state.selectedEvent === eventId : section === 'members' ? !state.selectedMember : section === 'people' ? !state.selectedPerson : section !== 'notices' || !state.selectedNotice);
       if (!same) dialogOpener = null;
       closeDialog({ instant: !same });
       if (same) break;
@@ -1098,6 +1136,10 @@ async function doAction(action, itemId, tab) {
     case 'new-member':
       await goTo('members', { memberId: 'new' });
       break;
+    // A row of the members' 회원 탭 opens that person's 출석 현황.
+    case 'open-person':
+      await goTo('people', { personId: itemId });
+      break;
     // 회원 관리's chips: Staff and 활동 중지 switch; 성별 · 급수 · 나이대 open a short menu of the club's values.
     case 'toggle-member-filter':
       state.memberFilter = { ...state.memberFilter, [itemId]: !state.memberFilter[itemId] };
@@ -1105,7 +1147,7 @@ async function doAction(action, itemId, tab) {
       main.querySelector(`[data-action="toggle-member-filter"][data-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
       break;
     case 'member-filter-menu':
-      openDialog({ gender: '성별', grade: '급수', age: '나이대' }[itemId], memberFilterMenu(state.admin.members, itemId, state.memberFilter[itemId]), 'action-menu-dialog');
+      openDialog({ gender: '성별', grade: '급수', age: '나이대' }[itemId], memberFilterMenu(state.section === 'people' ? state.roster.members : state.admin.members, itemId, state.memberFilter[itemId]), 'action-menu-dialog');
       break;
     case 'set-member-filter': {
       const [kind, value] = itemId.split(':');
@@ -1623,7 +1665,7 @@ function applyFilter(control) {
   const gender = control.dataset.filter === 'progress' ? state.progressGender : 'all';
   // 회원 관리's chips (views.mjs membersScreen): Staff, 활동 중지, 성별, 급수 and 나이대 all at once.
   const f = control.dataset.filter === 'members' ? state.memberFilter : null;
-  const member = item => !f || ((!f.staff || item.dataset.staff === 'true') && (!f.inactive || item.dataset.active === 'false')
+  const member = item => !f || ((!f.staff || item.dataset.staff === 'true') && (state.section === 'people' || !f.inactive || item.dataset.active === 'false')
     && (!f.gender || item.dataset.gender === f.gender) && (!f.grade || item.dataset.grade === f.grade) && (!f.age || item.dataset.age === f.age));
   let matches = 0;
   for (const item of main.querySelectorAll('[data-search]')) {
@@ -1772,7 +1814,8 @@ function followAddress() {
   if (loginPending) return;
   const { section, itemId, tab } = readHash();
   if (state.section === section && (section !== 'event' || (state.selectedEvent === itemId && state.eventTab === tab))
-    && (section !== 'notices' || state.selectedNotice === itemId) && (section !== 'members' || state.selectedMember === itemId)) return;
+    && (section !== 'notices' || state.selectedNotice === itemId) && (section !== 'members' || state.selectedMember === itemId)
+    && (section !== 'people' || state.selectedPerson === itemId)) return;
   navigationVersion++;
   busy = false;
   dialogOpener = null;
@@ -1781,7 +1824,7 @@ function followAddress() {
   Object.assign(control.dataset, { action: 'tab', id: section });
   const event = section === 'event';
   void run(() => goTo(section, {
-    eventId: event ? itemId : null, noticeId: section === 'notices' ? itemId : null, memberId: section === 'members' ? itemId : null,
+    eventId: event ? itemId : null, noticeId: section === 'notices' ? itemId : null, memberId: section === 'members' ? itemId : null, personId: section === 'people' ? itemId : null,
     tab, push: false, list: event && !itemId,
   }), control);
 }

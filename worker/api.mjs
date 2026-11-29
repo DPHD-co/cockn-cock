@@ -8,6 +8,7 @@ import { grantOrganizer, issueOrganizer, listOrganizers, organizerName, reissueO
 const identifier = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const publicPath = new RegExp(`^/api/public/(vote|notice)/(${identifier})$`);
 const votePath = new RegExp(`^/api/votes/(${identifier})$`);
+const rosterPath = new RegExp(`^/api/roster/(${identifier})$`);
 const memberPath = new RegExp(`^/api/admin/members/(${identifier})(/reset)?$`);
 const organizerPath = new RegExp(`^/api/admin/organizers/(${identifier})(/reset)?$`);
 const eventPath = new RegExp(`^/api/admin/events/(${identifier})(?:/(attendance|votes|guests|guest-records|settlement)(?:/(${identifier}))?)?$`);
@@ -451,6 +452,56 @@ async function memberRecord(db, club, memberId, date) {
     rewarded: reward.results.length > 0,
     eligible: rules.reward === 'goal' && periods.every(list => list.length >= rules.goal),
     attendance: { months: byMonth, total: total.results[0].total }
+  };
+}
+
+// 회원 명단 for every signed-in member (사용자 결정 2026-11-29, docs/superpowers/plans/2026-11-29-member-roster.md):
+// the club's active members with what the 회원 탭 shows and nothing else. Columns are named one by one: memo and the
+// credential columns (where the birthday and PIN hashes live) are never read here. The 줄서기 인정 counts are the
+// organisers' 반기 집계 (progress) exactly, and 출석 is this half's 출석 under the same closing rule as 내 기록.
+async function roster(db, club, date) {
+  const year = Number(date.slice(0, 4));
+  const half = Number(date.slice(5, 7)) <= 6 ? 1 : 2;
+  const { start, end } = halfRange(year, half);
+  const report = await progress(db, club, year, half);
+  const { rules } = report;
+  const [members, attended] = await db.batch([
+    sql(db, 'SELECT id, name, gender, grade, birth_year, organizer FROM members WHERE club_id = ? AND active = 1 ORDER BY name, id', club),
+    sql(db, `SELECT a.member_id, COUNT(*) AS count FROM attendance a JOIN events e ON a.event_id = e.id
+      JOIN settlements s ON s.event_id = e.id AND s.confirmed = 1
+      WHERE e.club_id = ? AND a.present = 1 AND e.kind IN (${rules.eventKinds.map(() => '?').join(', ')}) AND e.date >= ? AND e.date < ?
+      GROUP BY a.member_id`, club, ...rules.eventKinds, start, end)
+  ]);
+  const counts = new Map(report.members.map(row => [row.id, row]));
+  const present = new Map(attended.results.map(row => [row.member_id, row.count]));
+  return {
+    year, half, rules: { periods: rules.periods, goal: rules.goal, reward: rules.reward },
+    members: members.results.map(row => {
+      const marks = counts.get(row.id);
+      return {
+        id: row.id, name: row.name, gender: row.gender, grade: row.grade, birthYear: row.birth_year, organizer: Boolean(row.organizer),
+        attended: present.get(row.id) ?? 0, periods: marks?.periods ?? Array(rules.periods).fill(0),
+        rewarded: marks?.rewarded ?? false, eligible: marks?.eligible ?? false
+      };
+    })
+  };
+}
+
+// One person of the 회원 명단: their row and the 내 기록 card. Someone else's comes as counts only (no dates of the
+// marks and no month by month 출석), so the 회원 탭 shows how much, not when (사용자 결정 2026-11-29).
+async function rosterPerson(db, club, id, viewer) {
+  const date = kstNow().slice(0, 10);
+  const list = await roster(db, club, date);
+  const member = list.members.find(row => row.id === id);
+  if (!member) missing();
+  const record = await memberRecord(db, club, id, date);
+  if (id === viewer.id) return { member, record };
+  return {
+    member,
+    record: {
+      ...record, periods: record.periods.map(marks => marks.map(({ kind }) => ({ kind }))),
+      attendance: { total: record.attendance.total }
+    }
   };
 }
 
@@ -1295,6 +1346,13 @@ async function route(request, env) {
   }
   const vote = votePath.exec(path);
   if (vote) return json(await memberVote(env.DB, env.CLUB_SCOPE, method, vote[1], requireUser(user), body));
+  // 회원 명단 and one person's 출석 현황: signed-in members of this club (organisers too), read only.
+  const person = rosterPath.exec(path);
+  if (path === '/api/roster' || person) {
+    if (method !== 'GET' && method !== 'HEAD') methodNotAllowed();
+    const viewer = requireUser(user);
+    return json(person ? await rosterPerson(env.DB, env.CLUB_SCOPE, person[1], viewer) : await roster(env.DB, env.CLUB_SCOPE, kstNow().slice(0, 10)));
+  }
   missing();
 }
 
