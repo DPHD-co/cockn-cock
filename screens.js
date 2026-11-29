@@ -6,7 +6,7 @@
   function makeView(helpers) {
     const { escape: e, icon, dateLabel, today, counts, attendanceCounts, stats, deadlinePassed, settlement, qualification,
       flowEvents, flowFacts, finishedEvents, pinMark, kindPrefix, kindLabels, defaultTab, calendar, calendarOpen, calendarToggle, selectedCalendarDate, eventDone } = helpers;
-    const { genderChoices, memberNameTag } = window.clubMemberLabel;
+    const { genderChoices, gradeChoices, memberFacts, memberNameTag } = window.clubMemberLabel;
 
     function action(text, name, id, options = {}) {
       const { tone = 'secondary', symbol, extra = '' } = options;
@@ -129,7 +129,8 @@
               row(member, `${slotLabel(event.votes[member.id])}${event.lunch[member.id] ? ' · 점심' : ''}`)).join('')}</ul></details>` : ''}</section>`;
       }
 
-      // 당일 출석 (the live attendancePanel): the whole row is the check, 결석 and 줄서기 인정 wait behind 상세; the members
+      // 당일 출석 (the live attendancePanel): the name, then 출석 · 콕 2개 · 줄서기 of one tap each, 결석 and 대타·별도 인정
+      // behind 상세 (사용자 결정 2026-11-29); the members
       // who said 불참 or nothing are folded below; the count stays in sight with 미확인만 보기.
       function attendance() {
         const report = attendanceCounts(event);
@@ -138,11 +139,13 @@
         const row = member => {
           const status = event.attendance[member.id];
           const present = status === 'present';
-          const recognition = recognitionLabels[event.recognized[member.id]];
+          const recognition = event.recognized[member.id] === 'direct' ? '' : recognitionLabels[event.recognized[member.id]];
           const facts = [slotLabel(event.votes[member.id]), event.lunch[member.id] ? '점심' : '', status === 'absent' ? '결석' : '', recognition ? `${recognition} 인정` : ''].filter(Boolean).join(' · ');
-          return `<li data-selected="${present}"><button class="att-row" type="button" data-action="mark-attendance" data-id="${e(event.id)}" data-member="${e(member.id)}" data-value="${present ? '' : 'present'}" aria-pressed="${present}" aria-label="${e(member.name)} 출석"${helpers.justChecked() === member.id && present ? ' data-just' : ''}${actionAllowed ? '' : ' disabled'}>
-              <span>${memberNameTag(member, e)}<small>${e(facts)}</small></span><span class="att-check" aria-hidden="true"></span></button>
-            <button class="icon-button" type="button" data-action="open-attendance" data-id="${e(event.id)}" data-kind="${e(member.id)}" aria-label="${e(member.name)} 출석 상세" title="${e(member.name)} 출석 상세"${actionAllowed ? '' : ' disabled'}>${icon('more', 20)}</button></li>`;
+          const marks = [['mark-attendance', '출석', present, present ? '' : 'present'], ['mark-shuttles', '콕 2개', Boolean(event.shuttles?.[member.id]), ''],
+            ['mark-line', '줄서기', Boolean(event.recognized[member.id]), '']];
+          return `<li data-selected="${present}"><div class="att-name">${memberNameTag(member, e)}<small>${e(facts)}</small></div><div class="att-marks">
+            ${marks.map(([act, label, on, val]) => `<button class="att-mark" type="button" data-action="${act}" data-id="${e(event.id)}" data-member="${e(member.id)}" data-value="${val}" aria-pressed="${on}" aria-label="${e(member.name)} ${label}"${helpers.justChecked() === `${member.id}:${act}` && on ? ' data-just' : ''}${actionAllowed ? '' : ' disabled'}><span class="att-check" aria-hidden="true"></span>${label}</button>`).join('')}
+            <button class="icon-button" type="button" data-action="open-attendance" data-id="${e(event.id)}" data-kind="${e(member.id)}" aria-label="${e(member.name)} 출석 상세" title="${e(member.name)} 출석 상세"${actionAllowed ? '' : ' disabled'}>${icon('more', 20)}</button></div></li>`;
         };
         const list = people => `<ul class="att-list">${people.map(row).join('')}</ul>`;
         const going = members.filter(coming).sort((a, b) => (event.votes[a.id] === 'early' ? 0 : 1) - (event.votes[b.id] === 'early' ? 0 : 1));
@@ -265,10 +268,11 @@
         <label class="search-field">${icon('search')}<input type="search" data-filter="member-query" aria-label="이름 검색" placeholder="이름 검색" value="${e(ui.memberQuery)}"></label>
         <select data-filter="member-status" aria-label="활동 상태">${[['all', '전체 상태'], ['active', '활동 중'], ['inactive', '활동 중지']].map(([value, label]) => option(value, label, ui.memberStatus)).join('')}</select>
       </div>`;
-      // The live 회원 명단 (views.mjs membersScreen): one row a member, the whole row opens 회원 수정; what is not the usual
-      // (활동 중지, 운영진) is said under the name. 가입일 stays in 회원 수정.
+      // The live 회원 명단 (views.mjs membersScreen): one row a member, the whole row opens 회원 수정; under the name 급수
+      // and age, then what is not the usual (활동 중지, 운영진). 가입일 stays in 회원 수정.
+      const year = Number(today.slice(0, 4));
       const rows = filtered.map(member => {
-        const marks = [member.status === 'active' ? '' : '활동 중지', member.role === '운영진' ? '운영진' : ''].filter(Boolean).join(' · ');
+        const marks = [...memberFacts(member, year), member.status === 'active' ? '' : '활동 중지', member.role === '운영진' ? '운영진' : ''].filter(Boolean).join(' · ');
         return `<li><button class="event-link" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 수정"><span>${memberNameTag(member, e)}${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
       });
       return heading('회원 관리', `전체 ${state.members.length}명 · 활동 중 ${activeCount}명`, addButton('회원 추가', 'open-member'))
@@ -401,6 +405,8 @@
         + field('가입일', input('joined', member.joined || today, 'type="date" required'), true)
         + field('성별', `<select name="gender">${genderChoices()
           .map(([value, label]) => option(value, label, member.gender ?? '')).join('')}</select>`)
+        + field('급수', `<select name="grade">${gradeChoices().map(([value, label]) => option(value, label, member.grade ?? '')).join('')}</select>`)
+        + field('출생연도', input('birthYear', member.birthYear ?? '', 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"'))
         + field('메모 (운영진만 볼 수 있어요)', `<textarea name="notes" rows="3" maxlength="500">${e(member.notes || '')}</textarea>`, true))
         + (found ? memberAccess(found) : '');
     }

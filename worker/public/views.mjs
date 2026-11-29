@@ -2,7 +2,7 @@ import { shuttlecockMark } from './shuttlecock.mjs';
 import { loadingCenter, shellSkeleton } from './skeleton.mjs';
 import { awaitingVote, eventStage, finished, flowOrder, koreanNow, memberOrder } from './flow.mjs';
 import { calendarBlock, calendarDayPanel, calendarPanel, calendarToggle } from './calendar.mjs';
-import { genderChoices, memberNameTag } from './member-label.mjs';
+import { genderChoices, gradeChoices, memberFacts, memberNameTag } from './member-label.mjs';
 
 // Markup follows the demo (app.js, screens.js, share.js) so both share styles.css and share.css. See DESIGN.md.
 const escapeChars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -1007,15 +1007,20 @@ export function noticeMenu(notice) {
 
 const recognitionLabel = { direct: '직접 인정', substitute: '대타 인정', approved: '별도 승인' };
 
-// One row of 당일 출석: the whole row is the check (one tap at the gym door), the rest (불참 확인, 줄서기 인정) waits behind
-// 상세. The live app redraws only this row after a check-in (app.mjs markPresent).
+// One row of 당일 출석: the name, then three checks of one tap each, as on the club's paper sheet (사용자 결정 2026-11-29):
+// 출석, 콕 2개 (handed in two shuttlecocks) and 줄서기 (줄서기 인정: 직접; 대타·별도 승인 stay in 상세 with 불참 확인).
+// 콕 2개 and 줄서기 mark the member present too. The live app redraws only this row after a tap (app.mjs markAttendance).
+const attendanceMarks = [['mark-present', '출석'], ['mark-shuttles', '콕 2개'], ['mark-line', '줄서기']];
+
 export function attendanceRow(event, person, confirmed) {
   const present = person.present === true;
-  const facts = [person.waitingPosition ? `대기 ${person.waitingPosition}번` : '', voteLabel(person.slot, event), person.lunch ? '점심' : '', person.present === false ? '불참 확인' : '', recognitionLabel[person.recognition] ?? ''].filter(Boolean).join(' · ');
+  const pressed = { 'mark-present': present, 'mark-shuttles': Boolean(person.shuttles), 'mark-line': Boolean(person.recognition) };
+  const facts = [person.waitingPosition ? `대기 ${person.waitingPosition}번` : '', voteLabel(person.slot, event), person.lunch ? '점심' : '', person.present === false ? '불참 확인' : '', person.recognition === 'direct' ? '' : recognitionLabel[person.recognition] ?? ''].filter(Boolean).join(' · ');
+  const mark = ([action, label]) => `<button type="button" class="att-mark" data-action="${action}" data-id="${esc(person.id)}" aria-pressed="${pressed[action]}" aria-label="${esc(person.name)} ${label}"${confirmed ? ' disabled' : ''}><span class="att-check" aria-hidden="true"></span>${label}</button>`;
   return `<li data-member="${esc(person.id)}" data-search="${esc(person.name)}" data-selected="${present}">
-      <button type="button" class="att-row" data-action="mark-present" data-id="${esc(person.id)}" aria-pressed="${present}" aria-label="${esc(person.name)} 출석"${confirmed ? ' disabled' : ''}>
-        <span>${memberNameTag(person, esc)}<small>${esc(facts)}</small></span><span class="att-check" aria-hidden="true"></span></button>
-      <button type="button" class="icon-button" data-action="attendance" data-id="${esc(person.id)}" aria-label="${esc(person.name)} 출석 상세" title="${esc(person.name)} 출석 상세"${confirmed ? ' disabled' : ''}>${icon('more', 20)}</button>
+      <div class="att-name">${memberNameTag(person, esc)}<small>${esc(facts)}</small></div>
+      <div class="att-marks">${attendanceMarks.map(mark).join('')}
+      <button type="button" class="icon-button" data-action="attendance" data-id="${esc(person.id)}" aria-label="${esc(person.name)} 출석 상세" title="${esc(person.name)} 출석 상세"${confirmed ? ' disabled' : ''}>${icon('more', 20)}</button></div>
     </li>`;
 }
 
@@ -1173,9 +1178,13 @@ export function organizerForm(candidates = []) {
 export function membersScreen(members, organizers = [], me = null) {
   const active = members.filter(member => member.active).length;
   const organizerIds = new Set(organizers.map(organizer => organizer.id));
-  // One row a member, the whole row opens 회원 수정; what is not the usual (비활성, 운영진) is said under the name.
-  const rows = members.map(member => `<li data-search="${esc(member.name)}"><button type="button" class="event-link" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 수정"><span>${memberNameTag(member, esc)}
-    ${member.active && !organizerIds.has(member.id) ? '' : `<small>${[member.active ? '' : '비활성', organizerIds.has(member.id) ? '운영진' : ''].filter(Boolean).join(' · ')}</small>`}</span>${icon('chevron-right', 18)}</button></li>`);
+  // One row a member, the whole row opens 회원 수정; under the name: 급수 and age, then what is not the usual (비활성, 운영진).
+  const year = Number(today().slice(0, 4));
+  const rows = members.map(member => {
+    const facts = [...memberFacts(member, year), member.active ? '' : '비활성', organizerIds.has(member.id) ? '운영진' : ''].filter(Boolean);
+    return `<li data-search="${esc(member.name)}"><button type="button" class="event-link" data-action="edit-member" data-id="${esc(member.id)}" aria-label="${esc(member.name)} 회원 수정"><span>${memberNameTag(member, esc)}
+    ${facts.length ? `<small>${esc(facts.join(' · '))}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
+  });
   return `<div class="plain-page">${pageHead('회원 관리', `전체 ${members.length}명 · 활동 중 ${active}명`, button(`${icon('plus', 17)} 회원 추가`, 'new-member', { css: 'secondary small' }))}
     <div class="list-search">${search('members')}</div>
     ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : '<p class="muted home-empty">등록된 회원이 없습니다.</p>'}
@@ -1191,6 +1200,8 @@ export function memberForm(member = null) {
   return form('member', `<div class="form-grid">${field('이름', 'name', member?.name, { wide: true, attrs: 'maxlength="60" required' })}
     ${birthday}
     ${select('성별', 'gender', genderChoices(), member?.gender)}
+    ${select('급수', 'grade', gradeChoices(), member?.grade ?? '')}
+    ${member ? field('출생연도', 'birthYear', member.birthYear ?? '', { attrs: 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"', help: '나이를 보여 주는 데만 써요. 새로 등록한 회원은 생년월일에서 저절로 들어가요.' }) : ''}
     ${textarea('메모 (운영진만 볼 수 있어요)', 'memo', member?.memo, 'rows="3" maxlength="500"')}</div>`
     + (member ? check('활동 회원', 'active', member.active) : ''), member ? '회원 저장' : '회원 등록', member?.id);
 }

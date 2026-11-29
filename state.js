@@ -28,6 +28,9 @@
       status: index === 24 ? 'inactive' : 'active',
       joined: index === 23 ? '2026-11-22' : addDays('2026-02-07', index * 9),
       gender: ['female', 'male', 'other', ''][index % 4],
+      // 급수와 출생연도 (사용자 결정 2026-11-29): made-up values; every seventh member has neither, as an unfilled record.
+      grade: index % 7 === 6 ? '' : ['A', 'B', 'C', 'D', 'B', 'C'][index % 6],
+      birthYear: index % 7 === 6 ? null : 1958 + (index * 7) % 30,
       notes: ''
     }));
     const roster = members.filter(member => member.status === 'active').map(member => member.id);
@@ -69,6 +72,7 @@
         lunch: {},
         attendance: {},
         recognized: {},
+        shuttles: {},
         guests: [],
         settlement: {}
       };
@@ -195,7 +199,7 @@
     const slots = {earlyTime:'09:30', lateTime:'09:50', deadlineTime:'15:30'};
     state.repeat = {...slots, ...state.repeat};
     state.events = state.events.map(event => ({
-      ...slots, lunch:{}, recognized:{}, guests:[], settlement:{}, kind:'regular', pinnedAt:null, cancelled:false, ...event
+      ...slots, lunch:{}, recognized:{}, shuttles:{}, guests:[], settlement:{}, kind:'regular', pinnedAt:null, cancelled:false, ...event
     }));
     // 상단 고정 by time (FLOW.md): a notice pinned with the old check box keeps its place.
     state.notices = state.notices.map(({pinned, ...notice}) => ({pinnedAt: pinned ? 1 : null, ...notice}));

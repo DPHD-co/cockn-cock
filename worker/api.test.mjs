@@ -488,7 +488,7 @@ test('only an organiser can read or edit a member profile', async t => {
   const birthday = '880726';
   const memo = '운영진 메모\n<검증>';
   const { member } = await admin.request('/api/admin/members', {
-    method: 'POST', expect: 201, body: { name, birthday, gender: 'female', memo },
+    method: 'POST', expect: 201, body: { name, birthday, gender: 'female', memo, grade: 'B' },
   });
   const profile = '/api/admin/members/' + member.id;
   const fields = async () => {
@@ -497,7 +497,9 @@ test('only an organiser can read or edit a member profile', async t => {
   };
   assert.deepEqual(await fields(), ['female', memo]);
   const listing = await admin.request('/api/admin');
-  assert.deepEqual(listing.members.find(row => row.id === member.id), { ...member, gender: 'female' }, 'member names have a gender label, without the memo');
+  // 급수 and the year of birth (from the birthday digits '88' → 1988, never the day) show on the 회원 명단, without the memo.
+  assert.deepEqual(listing.members.find(row => row.id === member.id), { ...member, gender: 'female', grade: 'B', birthYear: 1988 }, 'member names have a gender label, without the memo');
+  assert.equal((await DB.prepare('SELECT birth_year FROM members WHERE id = ?').bind(member.id).first()).birth_year, 1988);
   const { event } = await admin.request('/api/admin/events', { method: 'POST', expect: 201, body: futureEvent() });
   const roster = (await admin.request('/api/admin/events/' + event.id)).roster.find(row => row.id === member.id);
   assert.equal(roster.gender, 'female');
@@ -512,7 +514,7 @@ test('only an organiser can read or edit a member profile', async t => {
   await ordinary.request(profile, { expect: 403 });
   await ordinary.request(progressPath, { expect: 403 });
   const publicResponses = await Promise.all(['/api/session', '/api/public', '/api/public/vote/' + event.id].map(path => ordinary.request(path)));
-  assert.doesNotMatch(JSON.stringify(publicResponses), /"gender"|"memo"/);
+  assert.doesNotMatch(JSON.stringify(publicResponses), /"gender"|"memo"|"grade"|"birthYear"/);
   await ordinary.request(profile, { method: 'PATCH', expect: 403, body: { memo: '' } });
   await client().request(profile, { expect: 401 });
   assert.deepEqual(await fields(), ['female', memo]);
@@ -524,6 +526,13 @@ test('only an organiser can read or edit a member profile', async t => {
 
   await admin.request(profile, { method: 'PATCH', body: { gender: '', memo: '' } });
   assert.deepEqual(await fields(), ['', '']);
+  // 급수 S to F or none; 출생연도 four digits up to this year, '' clears it.
+  await admin.request(profile, { method: 'PATCH', expect: 400, body: { grade: 'G' } });
+  await admin.request(profile, { method: 'PATCH', expect: 400, body: { birthYear: '1899' } });
+  await admin.request(profile, { method: 'PATCH', body: { grade: 'S', birthYear: '1975' } });
+  assert.deepEqual((({ grade, birthYear }) => [grade, birthYear])((await admin.request(profile)).member), ['S', 1975]);
+  await admin.request(profile, { method: 'PATCH', body: { birthYear: '' } });
+  assert.equal((await admin.request(profile)).member.birthYear, null);
   const reset = await admin.request(profile + '/reset', { method: 'POST', body: {} });
   assert.equal(reset.name, '가상 수정 회원');
   const records = await DB.prepare('SELECT summary FROM audit_log WHERE target_id = ?').bind(member.id).all();
@@ -753,6 +762,16 @@ test('members see vote counts without names and their own half-year record', asy
     ...futureEvent(), date:today, time:'00:04', endTime:'00:06', deadline:today + 'T00:00', open:false, earlyTime:'00:04', lateTime:'00:05'
   }});
   await admin.request('/api/admin/events/' + open.id + '/attendance/' + members[0].id, {method:'PUT', body:{present:true, recognition:null}});
+  // 콕 2개 goes with the check-in: refused without it, kept when a later save leaves it out (출석 상세), cleared when the
+  // check goes, and listed with the roster.
+  const shuttlePath = '/api/admin/events/' + open.id + '/attendance/' + members[0].id;
+  assert.equal((await admin.request(shuttlePath, {method:'PUT', body:{present:true, recognition:null, shuttles:true}})).attendance.shuttles, true);
+  assert.equal((await admin.request('/api/admin/events/' + open.id)).roster.find(item => item.id === members[0].id).shuttles, true);
+  assert.equal((await admin.request(shuttlePath, {method:'PUT', body:{present:true, recognition:'direct'}})).attendance.shuttles, true);
+  assert.equal((await admin.request(shuttlePath, {method:'PUT', body:{present:null, recognition:null}})).attendance.shuttles, false);
+  await admin.request(shuttlePath, {method:'PUT', expect:400, body:{present:null, recognition:null, shuttles:true}});
+  await admin.request(shuttlePath, {method:'PUT', body:{present:true, recognition:null}});
+  assert.equal((await admin.request('/api/admin/events/' + open.id)).roster.find(item => item.id === members[0].id).shuttles, false);
   await admin.request('/api/admin/progress', {method:'PUT', body:{year, half, memberId:members[0].id, rewarded:true}});
   const firstPeriod = month % 6 >= 1 && month % 6 <= 3;
   const marks = [{date:today, kind:'substitute'}];
