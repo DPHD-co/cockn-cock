@@ -36,7 +36,7 @@ p { line-height: 1.58; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 [tabindex="-1"]:focus { outline: none; }
 .sr-only, .skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; position: absolute; white-space: nowrap; }
-.skip-link:focus { position: fixed; z-index: 20; inset: 10px auto auto 10px; background: white; padding: var(--space-12) var(--space-16); border-radius: 8px; }
+.skip-link:focus { position: fixed; z-index: 20; inset: 10px auto auto 10px; background: white; padding: var(--space-12) var(--space-16); border-radius: var(--control-radius); }
 .muted { color: var(--muted); }
 .sidebar {
   width: var(--sidebar-width); position: fixed; inset: 0 auto 0 0; z-index: 4;
@@ -50,13 +50,13 @@ p { line-height: 1.58; }
 .navigation { margin-top: var(--space-32); }
 .nav-heading { margin: 0 var(--space-12) var(--space-8); color: var(--menu-muted); font-size: var(--t3); font-weight: 600; letter-spacing: .015em; }
 .nav-heading-settings { margin-top: var(--space-32); }
-.nav-link { display: flex; align-items: center; gap: var(--space-12); min-height: 45px; margin-bottom: var(--space-4); padding: 0 var(--space-12); border-radius: 9px; color: var(--menu-text-2); font-size: var(--t3); font-weight: 600; }
+.nav-link { display: flex; align-items: center; gap: var(--space-12); min-height: 45px; margin-bottom: var(--space-4); padding: 0 var(--space-12); border-radius: var(--control-radius); color: var(--menu-text-2); font-size: var(--t3); font-weight: 600; }
 .nav-link:hover { background: var(--menu-hover); }
 .nav-link.active { background: var(--menu-line); color: #ffffff; font-weight: 600; }
 .nav-link svg { flex: none; }
 .nav-link i { margin-left: auto; background: var(--lime); width: 6px; height: 6px; border-radius: 50%; }
 .sidebar-footer { margin: auto var(--space-8) 0; padding: var(--space-12) 0 var(--space-4); border-top: 1px solid var(--menu-line); }
-.sidebar-user { display: flex; align-items: center; gap: var(--space-8); width: 100%; min-height: var(--touch-target); padding: var(--space-4) var(--space-8); border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: left; }
+.sidebar-user { display: flex; align-items: center; gap: var(--space-8); width: 100%; min-height: var(--touch-target); padding: var(--space-4) var(--space-8); border: 0; border-radius: var(--control-radius); background: transparent; color: inherit; text-align: left; }
 .sidebar-user strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t3); }
 .sidebar-user-info { min-width: 0; }
 .sidebar-user-info small { overflow: hidden; text-overflow: ellipsis; }
@@ -92,7 +92,7 @@ p { line-height: 1.58; }
 .page-description { color: var(--muted); margin-top: var(--space-8); font-size: var(--t3); word-break: keep-all; }
 .page-actions, .panel-actions { display: flex; align-items: center; gap: var(--space-12); flex-wrap: wrap; }
 
-.btn { min-height: 41px; display: inline-flex; gap: var(--space-8); align-items: center; justify-content: center; padding: var(--space-8) var(--space-12); border: 1px solid transparent; border-radius: 8px; font-size: var(--t3); font-weight: 600; white-space: nowrap; line-height: 1.25; transition: background .16s; }
+.btn { min-height: 41px; display: inline-flex; gap: var(--space-8); align-items: center; justify-content: center; padding: var(--space-8) var(--space-12); border: 1px solid transparent; border-radius: var(--control-radius); font-size: var(--t3); font-weight: 600; white-space: nowrap; line-height: 1.25; transition: background .16s; }
 .btn svg { flex: none; }
 /* 주요 버튼은 짙은 코트 초록 (사용자 결정 2026-11-27: 초록 포인트 버튼은 어둡게). */
 .btn-primary { background: var(--court); color: #fff; }
@@ -103,7 +103,7 @@ p { line-height: 1.58; }
 .btn-text { background: transparent; color: var(--court); }
 
 .btn-small { min-height: 34px; font-size: var(--t3); padding: var(--space-4) var(--space-8); }
-.icon-button, .icon-btn { width: 38px; height: 38px; display: inline-grid; place-items: center; border: 0; background: transparent; border-radius: 8px; color: var(--muted); flex: none; padding: 0; }
+.icon-button, .icon-btn { width: 38px; height: 38px; display: inline-grid; place-items: center; border: 0; background: transparent; border-radius: var(--control-radius); color: var(--muted); flex: none; padding: 0; }
 .tab-bar { display: none; }
 /* Icon-only buttons: + for the one create action in a page head, a magnifier for opening a row, a pencil for editing one.
    Names are aria-label + title. */
@@ -227,7 +227,7 @@ p { line-height: 1.58; }
 .att-name { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .att-name small { color: var(--muted); font-size: var(--t3); }
 .att-marks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--space-8); align-items: center; }
-.att-mark { display: flex; align-items: center; justify-content: center; gap: var(--space-8); min-width: 0; min-height: 48px; padding: var(--space-8); border: 1px solid var(--field-line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: var(--t3); font-weight: 600; white-space: nowrap; transition: border-color var(--dur-quick); }
+.att-mark { display: flex; align-items: center; justify-content: center; gap: var(--space-8); min-width: 0; min-height: 48px; padding: var(--space-8); border: 1px solid var(--field-line); border-radius: var(--control-radius); background: var(--surface); color: var(--ink); font-size: var(--t3); font-weight: 600; white-space: nowrap; transition: border-color var(--dur-quick); }
 .att-mark[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .att-mark:disabled { cursor: default; }
 .att-check { position: relative; display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 2px solid var(--field-line); border-radius: 50%; background: var(--surface); overflow: hidden; transition: border-color var(--dur-quick) linear; }
@@ -311,7 +311,7 @@ p { line-height: 1.58; }
 .calendar-weekdays span { display: grid; place-items: center; min-height: 44px; color: var(--neutral-muted); font-size: var(--t3); }
 .calendar-days { margin: 0; padding: 0; list-style: none; }
 .calendar-day { display: grid; min-width: 0; min-height: 44px; }
-.calendar-date { display: grid; place-items: center; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; border-radius: 8px; cursor: pointer; }
+.calendar-date { display: grid; place-items: center; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; border-radius: var(--control-radius); cursor: pointer; }
 .calendar-number { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--mark-radius); font-size: var(--t3); font-variant-numeric: tabular-nums; }
 .calendar-day.is-other { color: var(--neutral-muted); }
 .calendar-day.is-today .calendar-number { text-decoration: underline; text-underline-offset: 4px; font-weight: 600; }
@@ -470,7 +470,7 @@ p { line-height: 1.58; }
 .bar-label strong { white-space: nowrap; }
 .bar-track { height: 10px; background: var(--hint); border-radius: 7px; overflow: hidden; }
 .bar-fill { height: 100%; background: var(--court); border-radius: 7px; }
-input:not([type=checkbox]):not([type=radio]), select, textarea { border: 1px solid var(--field-line); min-height: 40px; border-radius: 8px; background-color: #fff; color: var(--ink); padding: var(--space-8) var(--space-12); max-width: 100%; }
+input:not([type=checkbox]):not([type=radio]), select, textarea { border: 1px solid var(--field-line); min-height: 40px; border-radius: var(--control-radius); background-color: #fff; color: var(--ink); padding: var(--space-8) var(--space-12); max-width: 100%; }
 .search-field input:not([type=checkbox]) { padding-left: 35px; }
 select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%23526359' stroke-width='1.5'%3E%3Cpath d='m3 5 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 30px; }
 input[type=radio] { accent-color: var(--court); width: 18px; height: 18px; flex: none; margin: 0; }
@@ -571,13 +571,13 @@ textarea { min-height: 100px; resize: vertical; }
     background: var(--surface); box-shadow: 0 12px 30px #17171724, 0 2px 8px #17171714;
   }
   .tab-bar-link {
-    display: grid; place-items: center; min-width: 0; min-height: 48px; border: 0; border-radius: 11px;
+    display: grid; place-items: center; min-width: 0; min-height: 48px; border: 0; border-radius: var(--control-radius);
     background: transparent; color: var(--muted); transition: background-color var(--dur-quick), color var(--dur-quick);
   }
   .tab-bar-link { position: relative; z-index: 1; }
   .tab-bar-link:hover { background: var(--hint); color: var(--ink); }
   /* The lime mark under the current one of the four (DESIGN.md 6 하단 메뉴): one column wide (6px padding, 4px gaps). */
-  .tab-bar-mark { position: absolute; inset-block: 6px; left: 6px; width: calc((100% - 24px) / 4); border-radius: 11px; background: var(--lime); translate: calc(var(--tab-index, 0) * (100% + 4px)) 0; }
+  .tab-bar-mark { position: absolute; inset-block: 6px; left: 6px; width: calc((100% - 24px) / 4); border-radius: var(--control-radius); background: var(--lime); translate: calc(var(--tab-index, 0) * (100% + 4px)) 0; }
   /* The column comes from data-current, not a style attribute: the live CSP (style-src 'self') drops those. */
   .tab-bar[data-current="1"] { --tab-index: 1; }
   .tab-bar[data-current="2"] { --tab-index: 2; }
@@ -774,7 +774,7 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 }
 .picker-trigger {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); width: 100%;
-  min-height: 40px; padding: var(--space-8) var(--space-12); border: 1px solid var(--field-line); border-radius: 8px; background: var(--surface); text-align: left;
+  min-height: 40px; padding: var(--space-8) var(--space-12); border: 1px solid var(--field-line); border-radius: var(--control-radius); background: var(--surface); text-align: left;
 }
 .picker-trigger::after { content: ''; flex: none; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
 .picker-trigger:focus-visible {
@@ -786,7 +786,7 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .picker-popup {
   position: fixed; inset: auto; margin: 0;
   max-height: min(70dvh, 460px); overflow: auto;
-  padding: var(--space-12); border: 1px solid var(--field-line); border-radius: 8px; background: var(--surface); color: var(--ink);
+  padding: var(--space-12); border: 1px solid var(--field-line); border-radius: var(--control-radius); background: var(--surface); color: var(--ink);
 }
 .picker-heading, .picker-month { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .picker-heading { margin-bottom: var(--space-8); }
@@ -794,7 +794,7 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .picker-popup > [role=status]:empty { display: none; }
 .picker-month > button { min-width: var(--touch-target); }
 .picker-month > button:not(.btn), .picker-option, .picker-days button {
-  border: 0; border-radius: 8px; background: var(--hint);
+  border: 0; border-radius: var(--control-radius); background: var(--hint);
 }
 .picker-option { display: block; width: 100%; min-height: 36px; text-align: left; padding-inline: var(--space-12); margin-top: var(--space-4); }
 .picker-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); margin-block: var(--space-8); text-align: center; }
@@ -857,7 +857,7 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .picker-clock-options button[aria-pressed=true]:focus-visible { outline-color: var(--surface); }
 .picker-clock-options button {
   display: block; width: 100%; min-height: var(--touch-target); padding: 0;
-  border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer;
+  border: 0; border-radius: var(--control-radius); background: transparent; color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer;
 }
 .picker-clock + .btn { width: 100%; }
 /* Touch (after the picker rules above, which it must outrank): the button stands where a select was and takes its 44px

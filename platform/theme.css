@@ -92,6 +92,8 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --page-gutter: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --mark-radius: 9px;
+  /* Everything you press or type into: buttons, inputs, choices, tab cells (사용자 결정 2026-11-29, the 6px of the pills). */
+  --control-radius: 6px;
   --touch-target: 44px;
   /* 간격 단계 (DESIGN.md 간격): every margin, padding and gap of the club screens, the share pages, the sign-in page,
      the 총괄 콘솔 and the intro is one of these. worker/spacing.test.mjs refuses any other value. */
