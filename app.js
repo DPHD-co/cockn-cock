@@ -363,7 +363,7 @@
     const flows = flowEvents();
     const [upcoming] = flows;
     const last = state.events.filter(event => event.finalized && !event.cancelled).sort((a,b) => b.date.localeCompare(a.date))[0];
-    const latest = [...state.notices].sort((a,b) => (a.pinnedAt ?? Infinity) - (b.pinnedAt ?? Infinity) || b.date.localeCompare(a.date)).slice(0,3);
+    const latest = state.notices.filter(notice => !notice.archived).sort((a,b) => (a.pinnedAt ?? Infinity) - (b.pinnedAt ?? Infinity) || b.date.localeCompare(a.date)).slice(0,3);
     const wrapups = flows.filter(event => flowFacts(event).stage === 'wrapup').length;
     const summary = flows.length ? `진행 중인 일정 ${flows.length}개${wrapups ? ` · 마무리 전 ${wrapups}개` : ''}` : '진행 중인 일정이 없어요.';
     return `<div class="home-page">${upcoming?.date === today ? '' : window.clubMemberLabel.todayBox(today, state.events.filter(event => event.date === today && !event.cancelled).length, '<a class="btn btn-text today-more" href="#events" data-route="events">일정 더 보기</a>')}
@@ -712,6 +712,16 @@
         ? '공개 예시 링크를 복사했어요.'
         : '이 브라우저 미리보기 링크를 복사했어요.';
       copy(href).then(result => notifyCopy(result, message));
+      return;
+    }
+    // 보관 / 다시 공개 (the live archive-notice): off the member view and unpinned, or back on it.
+    if (action === 'archive-notice' || action === 'restore-notice') {
+      const notice = state.notices.find(item => item.id === id);
+      if (!notice) return;
+      notice.archived = action === 'archive-notice';
+      if (notice.archived) notice.pinnedAt = null;
+      persist(notice.archived ? '공지를 보관했어요. 회원 화면에서 내려갔어요.' : '공지를 다시 공개했어요.');
+      renderPage();
       return;
     }
     if (action === 'copy-notice') {

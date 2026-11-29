@@ -1258,6 +1258,14 @@ async function doAction(action, itemId, tab) {
     case 'edit-notice':
       openDialog('공지 수정', noticeForm(state.admin.notices.find(notice => notice.id === itemId)));
       break;
+    // 보관 (사용자 결정 2026-11-29): off the members' screens and its link, unpinned, kept for the organisers; 다시 공개 undoes it.
+    case 'archive-notice':
+    case 'restore-notice': {
+      const archive = action === 'archive-notice';
+      await update(`/api/admin/notices/${id(itemId)}`, 'PATCH', { published: !archive },
+        archive ? '공지를 보관했어요. 회원 화면에서 내려갔어요.' : '공지를 다시 공개했어요.');
+      break;
+    }
     case 'reward': {
       const member = state.progress.find(person => person.id === itemId);
       await update('/api/admin/progress', 'PUT', { ...state.period, memberId: itemId, rewarded: !member.rewarded }, '콕 수령 기록을 저장했어요.');
@@ -1449,9 +1457,11 @@ async function doSubmit(kind, itemId, data, form) {
       break;
     }
     case 'notice': {
-      const notice = { title: read(data, 'title'), body: read(data, 'body'), published: data.has('published') };
+      // Saving publishes a new notice (사용자 결정 2026-11-29); an edit keeps the notice where it is (공개 or 보관).
+      const kept = itemId ? state.admin.notices.find(entry => entry.id === itemId) : null;
+      const notice = { title: read(data, 'title'), body: read(data, 'body'), published: kept ? kept.published : true };
       if (itemId) notice.id = itemId;
-      await update('/api/admin/notices', 'POST', notice, '공지를 저장했어요.');
+      await update('/api/admin/notices', 'POST', notice, kept && !kept.published ? '공지를 저장했어요. 보관에 그대로 있어요.' : '공지를 저장했어요.');
       break;
     }
     case 'progress':

@@ -185,8 +185,8 @@ p { line-height: 1.58; }
 .list-search .search-field input { width: 100%; }
 .list-search .filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-8); }
 .plain-page > .form-note { margin: 0; }
-.plain-page > .notice-list .notice-item:first-child { padding-top: var(--space-16); }
-.plain-page > .notice-list .notice-item:last-child { padding-bottom: var(--space-16); }
+:is(.plain-page, .notice-archive) > .notice-list .notice-item:first-child { padding-top: var(--space-16); }
+:is(.plain-page, .notice-archive) > .notice-list .notice-item:last-child { padding-bottom: var(--space-16); }
 .event-page .event-past { margin-top: 0; border-top: 0; }
 .event-page .event-past > ul { border-bottom: 0; }
 .event-detail { gap: 0; }
@@ -446,6 +446,14 @@ p { line-height: 1.58; }
 .notice-date > * { white-space: nowrap; }
 .notice-item :is(h2, h3) { margin: var(--space-8) 0 var(--space-4); font-size: var(--t2); }
 .notice-item p { color: var(--muted); }
+/* 보관 (사용자 결정 2026-11-29): the notices taken off the members' screens fold under the list, closed, a quiet line that
+   opens like the 달력 (44px to press); inside, the same cards. */
+.notice-archive { margin-top: var(--space-16); }
+.notice-archive > summary { display: flex; align-items: center; gap: var(--space-8); min-height: var(--touch-target); color: var(--muted); font-size: var(--t3); cursor: pointer; list-style: none; }
+.notice-archive > summary::-webkit-details-marker { display: none; }
+.notice-archive > summary::after { content: ''; width: 8px; height: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: 45deg; translate: 0 -2px; }
+.notice-archive[open] > summary::after { rotate: 225deg; translate: 0 2px; }
+.notice-archive > .notice-list { margin-top: var(--space-8); }
 /* Korean breaks between words, not inside one ("직 / 접", 사용자 지적 2026-11-29); a word longer than the line still breaks. */
 .preserve-lines { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 /* 박스 동작 (DESIGN.md 5): a box's icons sit at its top-right corner whatever the title's length, 더보기 last. The icons

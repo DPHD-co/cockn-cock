@@ -816,6 +816,33 @@ test('members see vote counts without names and their own half-year record', asy
   assert.deepEqual([ruled.periods, ruled.goal, ruled.reward, ruled.eligible], [[marks], 1, 'goal', true]);
 });
 
+test('공지: saving publishes, 보관 takes one down and lets go of its pin, 다시 공개 brings it back', async t => {
+  const {client, DB} = setup(t);
+  const admin = client();
+  await admin.adminLogin();
+  // No 공개 box any more (사용자 결정 2026-11-29): a notice saved without one is public at once.
+  const {notice} = await admin.request('/api/admin/notices', {method:'POST', expect:201, body:{title:'보관 시험 공지', body:'본문'}});
+  assert.equal(notice.published, true);
+  const visitor = client('203.0.113.31');
+  await visitor.request('/api/public/notice/' + notice.id);
+  await admin.request('/api/admin/notices/' + notice.id, {method:'PATCH', body:{pinned:true}});
+  const archived = await admin.request('/api/admin/notices/' + notice.id, {method:'PATCH', body:{published:false}});
+  assert.deepEqual([archived.notice.published, archived.notice.pinnedAt], [false, null], '보관 unpins');
+  await visitor.request('/api/public/notice/' + notice.id, {expect:404});
+  assert.equal((await admin.request('/api/admin/notices/' + notice.id, {method:'PATCH', expect:409, body:{pinned:true}})).error,
+    '보관한 공지는 고정할 수 없어요. 다시 공개한 뒤 고정해 주세요.');
+  // An edit sends the notice's own state, so one in 보관 stays there.
+  await admin.request('/api/admin/notices', {method:'POST', body:{id:notice.id, title:'보관 시험 공지', body:'고친 본문', published:false}});
+  await visitor.request('/api/public/notice/' + notice.id, {expect:404});
+  const back = await admin.request('/api/admin/notices/' + notice.id, {method:'PATCH', body:{published:true}});
+  assert.equal(back.notice.published, true);
+  assert.equal((await visitor.request('/api/public/notice/' + notice.id)).notice.title, '보관 시험 공지');
+  // published goes alone; with anything else it is still a 공지 저장.
+  await admin.request('/api/admin/notices/' + notice.id, {method:'PATCH', expect:400, body:{published:false, title:'x'}});
+  const log = (await DB.prepare("SELECT action, summary FROM audit_log WHERE action IN ('notice.archive', 'notice.restore') ORDER BY id").all()).results;
+  assert.deepEqual(log.map(row => [row.action, row.summary]), [['notice.archive', '보관 시험 공지 · 보관'], ['notice.restore', '보관 시험 공지 · 다시 공개']]);
+});
+
 test('published notices and KST deadlines are respected without exposing drafts', async t => {
   const {client} = setup(t);
   const admin = client();
