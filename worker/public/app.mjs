@@ -9,7 +9,7 @@ import {
 } from './views.mjs';
 import { shuttlecockMark, spinShuttlecocks } from './shuttlecock.mjs';
 import { loadingKind } from './skeleton.mjs';
-import { flowOrder, koreanNow } from './flow.mjs';
+import { flowOrder, koreanNow, memberOrder } from './flow.mjs';
 import { animateCalendarFold, calendarTarget, redrawCalendar } from './calendar.mjs';
 
 const main = document.querySelector('#main');
@@ -168,7 +168,8 @@ async function request(url, method = 'GET', body = undefined) {
 
 const id = value => encodeURIComponent(value);
 const adminEventPath = (eventId = state.selectedEvent) => `/api/admin/events/${id(eventId)}`;
-const votePath = () => `/api/votes/${id(state.selectedEvent)}`;
+// The vote on the screen: the event page's, or the 홈's first card (state.homeVote).
+const votePath = () => `/api/votes/${id(state.section === 'home' && state.homeVote ? state.homeVote.event.id : state.selectedEvent)}`;
 
 // Addresses use the demo's hash format (app.js): #home, #event, #event/:id[/:tab], #notices, #notices/:id, #record and,
 // with the 운영 메뉴, #members, #progress and #rules (live only). A section the person cannot open shows #home.
@@ -286,6 +287,21 @@ async function loadOwnVote(eventId) {
   }
 }
 
+// The 홈's first card is that event's vote, answered in place (views.mjs homeScreen). If it cannot load, the card is
+// the summary with a way to the vote, and the rest of the home still shows.
+async function loadHomeVote() {
+  state.homeVote = null;
+  const [next] = memberOrder(state.listing.events, koreanNow());
+  if (!next) return;
+  try {
+    const { event } = await request(`/api/public/vote/${id(next.id)}`);
+    await loadOwnVote(next.id);
+    state.homeVote = { event, vote: state.vote, eligible: state.eligible };
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+  }
+}
+
 async function load() {
   // Without the 운영 메뉴 (before sign-in, members, an organiser yet to set their number): what /api/public opens
   // (worker/api.mjs fetchPublic), more once signed in.
@@ -311,6 +327,7 @@ async function load() {
       await loadPeople();
     } else {
       state.listing = await request('/api/public');
+      await loadHomeVote();
     }
     return;
   }
@@ -408,7 +425,7 @@ function sectionScreen(voteSaved) {
           month: state.memberCalendar?.month ?? month, selected: state.calendarDate, calendarOpen: state.calendarOpen,
         });
     }
-    return section === 'notices' ? memberNoticesScreen(state.listing) : homeScreen(state.listing, club, user);
+    return section === 'notices' ? memberNoticesScreen(state.listing) : homeScreen(state.listing, club, user, state.homeVote && { ...state.homeVote, voteSaved });
   }
   if (section === 'home') return adminHome(state.admin, state.upcoming, state.last, state.listing);
   if (section === 'members' && state.selectedMember) {
@@ -1116,6 +1133,7 @@ async function doAction(action, itemId, tab) {
       const { vote, counts } = await request(votePath(), 'PUT', { slot: null, lunch: false });
       state.vote = vote;
       if (operating(state.user)) await loadEvent();
+      else if (state.section === 'home' && state.homeVote) Object.assign(state.homeVote, { vote, event: { ...state.homeVote.event, counts } });
       else state.event.counts = counts;
       render();
       main.querySelector('[data-form="vote"] input[name="slot"]')?.focus({ preventScroll: true });
@@ -1339,6 +1357,7 @@ async function doSubmit(kind, itemId, data, form) {
       state.vote = vote;
       // The organisers' 일정 상세 shows the counts with names, so it reloads; members see counts only.
       if (operating(state.user)) await loadEvent();
+      else if (state.section === 'home' && state.homeVote) Object.assign(state.homeVote, { vote, event: { ...state.homeVote.event, counts } });
       else state.event.counts = counts;
       render({ voteSaved: true });
       main.querySelector('[data-form="vote"] button[type="submit"]')?.focus({ preventScroll: true });

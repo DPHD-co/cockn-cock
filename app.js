@@ -332,10 +332,11 @@
   }
   // 일정 달력 (worker/public/calendar.mjs, built into calendar.js): the live month grid; the past, the finished and the
   // cancelled quiet. ui.calendarMonth is the month picked, this month when none was.
-  function calendar(events) {
+  // detail: the chosen date's box, opened inside the grid under that date's week (calendar.mjs calendarBlock).
+  function calendar(events, detail = '') {
     const marks = events.map(event => ({date:event.date, title:event.title, kind:kindLabels[event.kind] ?? kindLabels.regular,
       done:eventDone(event)}));
-    return window.clubCalendar.calendarBlock(marks, {month:ui.calendarMonth ?? today.slice(0, 7), selected:ui.calendarDate, today, icon});
+    return window.clubCalendar.calendarBlock(marks, {month:ui.calendarMonth ?? today.slice(0, 7), selected:ui.calendarDate, today, icon, detail});
   }
   function selectedCalendarDate() { return ui.calendarDate; }
   // An event that is over for the calendar (the live calendarEvents done): ended, or 마무리 확정, or cancelled.
@@ -1038,6 +1039,8 @@
       saveResponse(event, member, vote);
       event.lunch[member] = lunch;
       if (type === 'public-vote') ui.publicReceipts[id] = {member,vote,lunch};
+      // Answered on the 홈's first card: the card stays with its result until the page changes (the live homeVote).
+      if (type === 'public-vote' && currentRoute.page === 'member') ui.homeCard = id;
       const waiting = waitingPosition(event, member);
       message = waiting ? `대기 ${waiting}번으로 신청했어요.` : vote === 'early' ? '선발로 응답했어요.' : vote === 'late' ? '후발로 응답했어요.' : '불참을 기록했어요.';
     } else return;
@@ -1100,6 +1103,7 @@
     const before = currentRoute;
     const beforeMenu = menuPage();
     currentRoute = routeFromHash();
+    ui.homeCard = null;
     if (beforeMenu !== menuPage()) Object.assign(ui, {calendarMonth:null, calendarDate:''});
     if (mobileNav.open) closeMobileMenu(false);
     renderPage({focus:true, arrive:arriveSide(before, currentRoute)});

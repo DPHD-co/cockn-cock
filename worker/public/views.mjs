@@ -243,9 +243,11 @@ function choiceFields(event, vote, lunchLabel, slots = ['early', 'late', 'no'], 
 
 const courtLines = '<div class="share-art-decoration" aria-hidden="true"><span></span><span></span><span></span></div>';
 
-function memberCard(kind, type, title, head, content, css = '') {
-  return `<article class="public-share-card${css ? ` ${css}` : ''}">
-    <header class="public-story-head share-art--${kind}">${courtLines}<span class="public-share-type">${type}</span><h1 tabindex="-1">${esc(title)}</h1>${head}</header>
+// titleId: on the 홈 the title is an h2 under the page's hidden h1, and names the card; elsewhere it is the page's h1.
+function memberCard(kind, type, title, head, content, css = '', titleId = '') {
+  const heading = titleId ? `<h2 id="${titleId}">${esc(title)}</h2>` : `<h1 tabindex="-1">${esc(title)}</h1>`;
+  return `<article class="public-share-card${css ? ` ${css}` : ''}"${titleId ? ` aria-labelledby="${titleId}"` : ''}>
+    <header class="public-story-head share-art--${kind}">${courtLines}<span class="public-share-type">${type}</span>${heading}${head}</header>
     <div class="public-share-content">${content}</div></article>`;
 }
 
@@ -313,6 +315,12 @@ function capacityInfo(event, counts = event.counts) {
 }
 
 export function memberVoteScreen(event, vote, eligible, voteSaved = false, signedIn = true) {
+  return memberPage(voteCard(event, vote, eligible, voteSaved, signedIn), { back: ['event', '일정'] });
+}
+
+// One vote as in 카카오톡 투표: the vote screen, and the 홈's first card (사용자 요청 2026-11-29: the home shows the vote
+// itself, answered in place, not a summary with a button to it). home: today's event says TODAY before its label.
+function voteCard(event, vote, eligible, voteSaved = false, signedIn = true, { home = false } = {}) {
   const answering = event.canVote && eligible && signedIn && !event.cancelled;
   const answered = event.counts ? event.counts.early + event.counts.late + event.counts.no : 0;
   // 카카오톡 투표의 머리 (사용자 요청 2026-11-29): a small 참석 투표, the title large, then one line for when and where and
@@ -323,10 +331,12 @@ export function memberVoteScreen(event, vote, eligible, voteSaved = false, signe
     <p class="vote-when">${placeText(event)}</p>
     <p class="vote-meta">${answering ? `${answered}명 참여${event.counts?.waiting ? ` · 대기 ${event.counts.waiting}명` : ''} · ` : ''}마감 ${esc(deadlineLabel(event.deadline))}</p>`;
   const notes = event.notes ? `<p class="public-share-body">${esc(event.notes)}</p>` : '';
-  return memberPage(memberCard('vote', event.cancelled ? '취소된 일정' : '참석 투표', event.title, head, notes
+  const label = event.cancelled ? '취소된 일정' : '참석 투표';
+  const type = home ? `${event.date === today() ? '<span class="today-label">TODAY</span>' : ''}${label}${pinMark(event)}` : label;
+  return memberCard('vote', type, event.title, head, notes
     + (capacityInfo(event) ? `<p class="public-form-note">${capacityInfo(event)}</p>` : '')
     + voteResponse(event, vote, eligible, voteSaved, signedIn)
-    + (answering ? '' : countsBlock(event.counts, event)), 'vote-card'), { back: ['event', '일정'] });
+    + (answering ? '' : countsBlock(event.counts, event)), 'vote-card', home ? 'member-next-title' : '');
 }
 
 // The answer part of a vote: the member's own form (or why there is none). The organisers' 일정 상세 shows the same
@@ -500,16 +510,21 @@ function noNextCard() {
 // 회원 홈 (FLOW.md 4·5): the big card is the member's first event (memberOrder), the votes they still have to answer
 // follow it as one bundle ("응답할 투표 n개"), then the rest in the same order. 내 기록 and the PIN 안내 have their own
 // menu (ROLES.md 2단계); an organiser who has yet to set their number sees that first, as it opens the 운영 메뉴.
-export function homeScreen({ events, notices }, club, user = null) {
+// first: the first event's own vote ({ event, vote, eligible, voteSaved }, app.mjs loads it); without it (it could not
+// load) the card is the summary with a way to the vote.
+export function homeScreen({ events, notices }, club, user = null, first = null) {
   const [next, ...others] = memberOrder(events, koreanNow());
   const waiting = others.filter(awaitingVote);
   const later = others.filter(event => !awaitingVote(event));
   const signedIn = Boolean(user);
-  const first = next ? nextEventCard(next, signedIn) : noNextCard();
+  const big = !next ? noNextCard() : first?.event?.id === next.id
+    ? // The vote's own fields win, but the pin is the listing's (the public vote has none).
+    voteCard({ ...next, ...first.event, pinnedAt: next.pinnedAt }, first.vote, first.eligible, first.voteSaved, signedIn, { home: true })
+    : nextEventCard(next, signedIn);
   const day = today();
   const todays = events.filter(event => event.date === day && !event.cancelled).length;
   const box = next?.date === day ? '' : todayBox(day, todays, '<a class="today-more" href="#event">일정 더 보기</a>');
-  return memberPage(`<h1 class="sr-only" tabindex="-1">${esc(club.name)} 모임 홈</h1>${box}${user?.organizer ? pinCard(user) : ''}${first}
+  return memberPage(`<h1 class="sr-only" tabindex="-1">${esc(club.name)} 모임 홈</h1>${box}${user?.organizer ? pinCard(user) : ''}${big}
     ${waiting.length ? memberListCard('member-waiting', `응답할 투표 ${waiting.length}개`, waiting.map(event => memberEventRow(event, signedIn)), '') : ''}
     ${later.length ? memberListCard('member-events', '이후 일정', later.map(event => memberEventRow(event, signedIn)), '') : ''}
     ${memberListCard('member-notices', '공지', notices.map(memberNoticeRow), '게시된 공지가 없어요.')}${signedIn ? '' : signInCard}`);
@@ -528,11 +543,12 @@ export function memberEventsScreen({ events }, monthEvents, user, { month, selec
   const row = event => memberEventRow(event, Boolean(user));
   const rows = memberOrder(events, now).filter(event => event.date !== selected).map(row);
   const dayRows = selected ? monthEvents.filter(event => event.date === selected).map(row) : [];
-  const calendar = calendarOpen ? calendarBlock(calendarEvents(monthEvents, now), { month, selected, today: now.day, icon }) : '';
+  const detail = calendarDayPanel(selected, dayRows, { listClass: 'member-records',
+    done: calendarEvents(monthEvents.filter(event => event.date === selected), now).every(event => event.done) });
+  const calendar = calendarOpen ? calendarBlock(calendarEvents(monthEvents, now), { month, selected, today: now.day, icon, detail }) : detail;
   const content = `<section class="public-share-card member-list" aria-labelledby="member-events"><div class="public-share-content">
     <h1 id="member-events" tabindex="-1">일정</h1><div class="list-tools"><span>예정 ${events.length}개</span>${calendarToggle(calendarOpen, icon)}</div>
-    ${calendarPanel(calendar + calendarDayPanel(selected, dayRows, { listClass: 'member-records',
-      done: calendarEvents(monthEvents.filter(event => event.date === selected), now).every(event => event.done) }))}
+    ${calendarPanel(calendar)}
     <div class="calendar-other-dates">${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div>
     </div></section>`;
   // Before sign-in (사용자 결정 2026-11-29) the 일정 tab shows behind frosted glass, out of reach, with one pill in the
@@ -945,8 +961,6 @@ function eventLink(event, title, detail) {
 // in the 운영 홈 order as rows on the page, then the finished ones (마무리 확정 or 취소) folded under 끝난 일정, latest first.
 function eventList(events, month, calendarOpen, selected) {
   const now = koreanNow();
-  const calendar = calendarOpen ? calendarBlock(calendarEvents(events, now),
-    { month, selected, today: now.day, icon }) : '';
   const flows = flowOrder(events, now);
   const past = events.filter(event => finished(event, now))
     .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
@@ -963,9 +977,11 @@ function eventList(events, month, calendarOpen, selected) {
   // 일정 추가 only from today on: a day that has gone takes no new event.
   const add = selected && selected >= now.day ? button(`${icon('plus', 16)} 일정 추가`, 'new-event', { id: selected, css: 'text small' }) : '';
   const dayDone = calendarEvents(events.filter(event => event.date === selected), now).every(event => event.done);
+  const detail = calendarDayPanel(selected, dayRows, { action: add, done: dayDone });
+  const calendar = calendarOpen ? calendarBlock(calendarEvents(events, now), { month, selected, today: now.day, icon, detail }) : detail;
   return `<header class="list-tools"><h1 tabindex="-1" class="sr-only">일정</h1><p>진행 중 ${flows.length}개</p>
       ${calendarToggle(calendarOpen, icon)}</header>
-    ${calendarPanel(calendar + calendarDayPanel(selected, dayRows, { action: add, done: dayDone }))}
+    ${calendarPanel(calendar)}
     <div class="calendar-other-dates">
     ${rows.length ? `<ul class="event-list">${rows.join('')}</ul>` : selected ? '' : '<p class="muted home-empty">진행 중인 일정이 없어요.</p>'}
     ${pastRows.length ? `<details class="event-past"><summary>끝난 일정 ${pastRows.length}개${icon('chevron-right', 16)}</summary><ul class="event-list">${pastRows.join('')}</ul></details>` : ''}</div>`;

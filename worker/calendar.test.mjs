@@ -93,3 +93,16 @@ test('past empty dates cannot be chosen, and the chosen date counts its events',
   // The count sits on its own line under the date, not in the heading (사용자 결정 2026-11-27).
   assert.match(calendarDayPanel('2026-11-28', ['<li>a</li>']), /<h3 id="calendar-selected-title"><time datetime="2026-11-28">[^<]+<\/time><\/h3>\s*<p>일정 1개<\/p>/);
 });
+
+test('the chosen date opens its box inside the grid, right under its week', () => {
+  // 2026-11-23 is the Monday of the fourth week (22–28): the box follows the 28th and comes before the 29th.
+  const detail = calendarDayPanel('2026-11-23', ['<li>row</li>']);
+  const html = calendarBlock([{ date: '2026-11-23', title: '번개', kind: '정기', done: false }],
+    { month: '2026-11', today: '2026-11-20', selected: '2026-11-23', icon, detail });
+  const at = html.indexOf('<li class="calendar-detail">');
+  assert(at > html.indexOf('data-id="2026-11-28"') && at < html.indexOf('data-id="2026-11-29"'));
+  assert.equal(html.split('calendar-selection"').length, 2);
+  // A chosen date outside the shown month keeps the box under the grid.
+  const other = calendarBlock([], { month: '2026-12', today: '2026-11-20', selected: '2026-11-23', icon, detail });
+  assert(!other.includes('calendar-detail') && other.endsWith(detail));
+});

@@ -241,32 +241,49 @@
         <h1 tabindex="-1">공유 내용을 찾을 수 없어요</h1><p>모임 운영자에게 링크를 다시 받아 주세요.</p></div></div>`, helpers, back);
     }
 
-    const voteCounts = kind === 'vote' ? window.clubModel.counts(item) : null;
-    const open = kind === 'vote' && answering(item, state, helpers);
+    if (kind === 'vote') return memberPage(voteArticle(item, state, helpers), helpers, back);
+    return memberPage(`
+        <article class="public-share-card">
+          <header class="public-story-head share-art--notice">
+            <span class="public-share-type">모임 공지</span>
+            <h1 tabindex="-1">${escape(item.title)}</h1>
+            <time datetime="${escape(item.date)}">${escape(helpers.dateLabel(item.date))}</time>
+            ${decoration()}
+          </header>
+          <div class="public-share-content">
+            <p class="public-share-body">${escape(item.body)}</p>
+          </div>
+        </article>`, helpers, back);
+  }
+
+  // One vote as in 카카오톡 투표 (the live voteCard): the vote screen, and the 홈's first card (home: an h2 that names the
+  // card, TODAY before the label on today's event; 사용자 요청 2026-11-29: the home shows the vote, answered in place).
+  function voteArticle(item, state, helpers, home = false) {
+    const escape = helpers.escape;
+    const voteCounts = window.clubModel.counts(item);
+    const open = answering(item, state, helpers);
     // 카카오톡 투표의 머리, as the live memberVoteScreen: when·where, then how many answered·deadline.
-    const voteHead = kind === 'vote' ? `<p class="vote-when">${escape(helpers.dateLabel(item.date))} <span class="nowrap">${escape(item.time)}–${escape(item.endTime)}</span></p>
+    const voteHead = `<p class="vote-when">${escape(helpers.dateLabel(item.date))} <span class="nowrap">${escape(item.time)}–${escape(item.endTime)}</span></p>
             <p class="vote-when">${escape(item.place)}</p>
-            <p class="vote-meta">${open ? `${voteCounts.early + voteCounts.late + voteCounts.no}명 참여${voteCounts.waiting ? ` · 대기 ${voteCounts.waiting}명` : ''} · ` : ''}마감 ${escape(helpers.dateLabel(item.deadline))} ${escape(item.deadlineTime)}</p>` : '';
-    const description = kind === 'vote'
-      ? `${item.notes ? `<p class="public-share-body">${escape(item.notes)}</p>` : ''}
+            <p class="vote-meta">${open ? `${voteCounts.early + voteCounts.late + voteCounts.no}명 참여${voteCounts.waiting ? ` · 대기 ${voteCounts.waiting}명` : ''} · ` : ''}마감 ${escape(helpers.dateLabel(item.deadline))} ${escape(item.deadlineTime)}</p>`;
+    const description = `${item.notes ? `<p class="public-share-body">${escape(item.notes)}</p>` : ''}
         ${item.capacity ? (() => { const c = window.clubModel.counts(item); return `<p class="public-form-note">정원 ${item.capacity}명 · 확정 ${c.early + c.late}명${c.waiting ? ` · 대기 ${c.waiting}명` : ''}</p>`; })() : ''}
         ${voteForm(item, state, helpers)}
-        ${open ? '' : countsBlock(item, escape)}`
-      : `<p class="public-share-body">${escape(item.body)}</p>`;
-
-    return memberPage(`
-        <article class="public-share-card${kind === 'vote' ? ' vote-card' : ''}">
-          <header class="public-story-head share-art--${kind}">
-            <span class="public-share-type">${kind === 'vote' ? (item.cancelled ? '취소된 일정' : '참석 투표') : '모임 공지'}</span>
-            <h1 tabindex="-1">${escape(item.title)}</h1>
+        ${open ? '' : countsBlock(item, escape)}`;
+    const label = item.cancelled ? '취소된 일정' : '참석 투표';
+    const type = home ? `${item.date === helpers.flowNow.day ? '<span class="today-label">TODAY</span>' : ''}${label}${helpers.pinMark(item)}` : label;
+    return `
+        <article class="public-share-card vote-card"${home ? ' aria-labelledby="member-next-title"' : ''}>
+          <header class="public-story-head share-art--vote">
+            <span class="public-share-type">${type}</span>
+            ${home ? `<h2 id="member-next-title">${escape(item.title)}</h2>` : `<h1 tabindex="-1">${escape(item.title)}</h1>`}
             ${voteHead}
-            ${kind === 'notice' ? `<time datetime="${escape(item.date)}">${escape(helpers.dateLabel(item.date))}</time>` : ''}
             ${decoration()}
           </header>
           <div class="public-share-content">
             ${description}
           </div>
-        </article>`, helpers, back);
+        </article>`;
   }
 
   // The member's events as the live listPublic gives them: upcoming and not wrapped up. The demo has no sign-in, so
@@ -309,25 +326,12 @@
         <span class="member-record-arrow" aria-hidden="true">${helpers.icon('chevron-right', 18)}</span></a></li>`;
     const listCard = (id, title, rows, empty, heading = 'h2') => `<section class="public-share-card member-list" aria-labelledby="${id}"><div class="public-share-content">
       <${heading} id="${id}"${heading === 'h1' ? ' tabindex="-1"' : ''}>${title}</${heading}>${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : `<p class="public-form-note">${empty}</p>`}</div></section>`;
-    const nextCard = event => {
-      const { action, primary, note } = eventState(event);
-      const isToday = event.date === helpers.flowNow.day;
-      const kind = event.cancelled ? '취소된 일정' : event.canVote ? '참석 투표' : '다음 일정';
-      return `<article class="public-share-card member-next" aria-labelledby="member-next-title">
-        <header class="public-story-head share-art--vote">${decoration()}${isToday ? `<div class="today-in">${window.clubMemberLabel.todayHead(helpers.flowNow.day)}</div>${helpers.pinMark(event)}` : `<span class="public-share-type">${kind}${helpers.pinMark(event)}</span>`}
-          <h2 id="member-next-title" class="public-title">${escape(event.title)}</h2><time datetime="${escape(event.date)}">${escape(isToday ? `${event.time}–${event.endTime}` : when(event))}</time></header>
-        <div class="public-share-content">
-          <dl class="public-event-facts"><div><dt>장소</dt><dd>${escape(event.place)}</dd></div><div><dt>투표 마감</dt><dd>${escape(deadline(event))}</dd></div></dl>${countsBlock(event, escape)}
-          ${note ? `<p class="member-answer">${note}</p>` : ''}
-          <a class="share-button ${primary ? 'share-button--primary' : 'share-button--secondary'} member-next-action" ${link('vote', event.id)}>${action}</a>
-        </div></article>`;
-    };
     // No event yet: the big card keeps its place (the live noNextCard).
     const noNextCard = () => `<article class="public-share-card member-next" aria-labelledby="member-next-title">
         <header class="public-story-head share-art--vote">${decoration()}<span class="public-share-type">다음 일정</span>
           <h2 id="member-next-title" class="public-title">예정된 일정이 없어요.</h2></header>
         <div class="public-share-content"><p class="member-answer">운영진이 일정을 올리면 여기에 보여요.</p></div></article>`;
-    return { eventRow, noticeRow, listCard, nextCard, noNextCard };
+    return { eventRow, noticeRow, listCard, noNextCard };
   }
 
   const noEvents = '게시된 일정이 없어요. 운영진이 일정을 올리면 여기에 보여요.';
@@ -338,7 +342,7 @@
   function renderMember(route, state, helpers) {
     if (route.page === 'public-vote' || route.page === 'public-notice') return renderPublic(route, state, helpers);
     if (route.page === 'member-people') return (route.id && personPage(route.id, state, helpers)) || peopleList(state, helpers, helpers.ui ?? {});
-    const { eventRow, noticeRow, listCard, nextCard, noNextCard } = memberRoutes(helpers);
+    const { eventRow, noticeRow, listCard, noNextCard } = memberRoutes(helpers);
     const events = memberEvents(state, helpers);
     // 일정: the month's calendar above the list in one card (the live memberEventsScreen).
     if (route.page === 'member-events') {
@@ -347,22 +351,24 @@
       const dayRows = selected ? memberEvents(state, helpers, selected).map(eventRow) : [];
       return memberPage(`<section class="public-share-card member-list" aria-labelledby="member-events"><div class="public-share-content">
         <h1 id="member-events" tabindex="-1">일정</h1><div class="list-tools"><span>예정 ${events.length}개</span>${helpers.calendarToggle()}</div>
-        ${window.clubCalendar.calendarPanel(helpers.calendarOpen() ? helpers.calendar(state.events)
-          + window.clubCalendar.calendarDayPanel(selected, dayRows, {listClass:'member-records',
-            done:state.events.filter(event => event.date === selected).every(helpers.eventDone)}) : '')}
+        ${window.clubCalendar.calendarPanel(helpers.calendarOpen() ? helpers.calendar(state.events,
+          window.clubCalendar.calendarDayPanel(selected, dayRows, {listClass:'member-records',
+            done:state.events.filter(event => event.date === selected).every(helpers.eventDone)})) : '')}
         <div class="calendar-other-dates">${rows.length ? `<ul class="member-records">${rows.join('')}</ul>` : selected ? '' : `<p class="public-form-note">${noEvents}</p>`}</div></div></section>`, helpers);
     }
     if (route.page === 'member-notices') {
       return memberPage(listCard('member-notices', '공지', pinnedFirst(state.notices.filter(item => !item.archived)).map(noticeRow), '게시된 공지가 없어요.', 'h1'), helpers);
     }
     // 회원 홈 (FLOW.md 4·5): the big card, 응답할 투표 n개, 이후 일정 and 공지 with the pinned first.
-    const [next, ...others] = events;
+    // A vote just answered on the 홈 keeps the first card until the page changes (app.js ui.homeCard).
+    const kept = events.find(event => event.id === helpers.ui?.homeCard);
+    const [next, ...others] = kept ? [kept, ...events.filter(event => event !== kept)] : events;
     const waiting = others.filter(window.clubFlow.awaitingVote);
     const later = others.filter(event => !window.clubFlow.awaitingVote(event));
     const day = helpers.flowNow.day;
     return memberPage(`<h1 class="sr-only" tabindex="-1">썬콕19 모임 홈</h1>
       ${next?.date === day ? '' : window.clubMemberLabel.todayBox(day, state.events.filter(event => event.date === day && !event.cancelled).length, '<a class="today-more" href="#member-events" data-route="member-events">일정 더 보기</a>')}
-      ${next ? nextCard(next) : noNextCard()}
+      ${next ? voteArticle(state.events.find(event => event.id === next.id), state, helpers, true) : noNextCard()}
       ${waiting.length ? listCard('member-waiting', `응답할 투표 ${waiting.length}개`, waiting.map(eventRow), '') : ''}
       ${later.length ? listCard('member-events', '이후 일정', later.map(eventRow), '') : ''}
       ${listCard('member-notices', '공지', pinnedFirst(state.notices.filter(item => !item.archived)).map(noticeRow), '게시된 공지가 없어요.')}`, helpers);

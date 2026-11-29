@@ -126,7 +126,8 @@ for (const gone of ['class="featured"', 'poll-dashboard', 'dashboard-metrics']) 
 // The member home shares the live member home's markup and stylesheet (worker/public/views.mjs homeScreen).
 const memberHome = openDemo(() => '#member').html;
 assert.match(memberHome, /<h2 id="member-waiting">응답할 투표 \d+개<\/h2>/);
-for (const marker of ['public-share-card member-next', 'member-next-action', 'member-records', 'data-route="public-vote/e-nov28"']) {
+// Its first card is the vote itself (사용자 요청 2026-11-29), answered in place as on the vote screen.
+for (const marker of ['public-share-card vote-card" aria-labelledby="member-next-title"', 'data-form="public-vote" data-id="e-nov26-flash"', 'member-records', 'data-route="public-vote/e-nov28"']) {
   assert(memberHome.includes(marker), `the demo member home uses ${marker}`);
 }
 // 일정 달력 (DESIGN.md 5): both 일정 lists show the month grid above the rows; the grid itself is
