@@ -765,7 +765,12 @@
 .member-pin p { margin: 0; color: var(--muted); line-height: 1.55; word-break: keep-all; }
 
 /* 로그인 없이 보기: what waits for sign-in reads quieter than what is shown. */
-.member-locked { color: var(--muted); font-weight: 600; }
+.member-locked { display: inline-flex; align-items: center; min-height: var(--touch-target); margin-block: calc(-1 * var(--space-12)); padding: 0; border: 0; background: none; cursor: pointer; }
+.member-locked-bar { position: relative; display: block; width: 112px; height: 16px; overflow: hidden; border-radius: 6px; background: var(--gray-200); }
+@media (prefers-reduced-motion: no-preference) {
+  .member-locked-bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 40%; background: #ffffff8c; translate: -100% 0; animation: locked-pass 1.6s var(--ease-settle) infinite; }
+}
+@keyframes locked-pass { to { translate: 260% 0; } }
 
 /* 단순화 2 (docs/simplify, DESIGN.md 4 회원 화면): inside the club shell a member card is one flat white surface — no
    green or sand head, no grey box around the facts — and the lists (응답할 투표, 이후 일정, 공지, the 일정 and 공지 screens)

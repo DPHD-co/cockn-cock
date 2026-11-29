@@ -894,9 +894,12 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .mobile-nav-account .view-switch .btn-text { color: var(--menu-text-2); }
 .mobile-nav-account .view-switch .btn-text:hover { background: var(--menu-hover); }
 
-/* TODAY (사용자 결정 2026-11-29): the top of both homes, today's day of the month in the biggest step. */
-.today-head { display: grid; gap: var(--space-2); padding-block: var(--space-8) var(--space-16); }
+/* TODAY (사용자 결정 2026-11-29): inside the first card of both homes, never above it. With nothing on today it is one
+   white card: TODAY, the date, 일정 없음 and 일정 더 보기. */
+.today-card { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-16); border-radius: 15px; background: var(--surface); }
+.today-in { display: grid; gap: var(--space-2); margin-bottom: var(--space-8); }
 .today-label { margin: 0; color: var(--muted); font-size: var(--t3); font-weight: 600; letter-spacing: .06em; }
-.today-date { margin: 0; font-size: var(--t1); font-weight: 400; letter-spacing: -.02em; }
+.today-date { margin: 0; color: var(--ink); font-size: var(--t1); font-weight: 400; letter-spacing: -.02em; }
 .today-date strong { font-weight: 600; }
 .today-empty { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--t3); }
+.today-card .today-more { min-height: var(--touch-target); margin: var(--space-4) 0 calc(-1 * var(--space-8)); padding-inline: 0; color: var(--ink); font-size: var(--t3); font-weight: 600; display: inline-flex; align-items: center; text-decoration: none; }

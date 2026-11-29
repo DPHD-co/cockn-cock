@@ -356,7 +356,7 @@
     const latest = [...state.notices].sort((a,b) => (a.pinnedAt ?? Infinity) - (b.pinnedAt ?? Infinity) || b.date.localeCompare(a.date)).slice(0,3);
     const wrapups = flows.filter(event => flowFacts(event).stage === 'wrapup').length;
     const summary = flows.length ? `진행 중인 일정 ${flows.length}개${wrapups ? ` · 마무리 전 ${wrapups}개` : ''}` : '진행 중인 일정이 없어요.';
-    return `<div class="home-page">${window.clubMemberLabel.todayHead(today, state.events.some(event => event.date === today && !event.cancelled))}
+    return `<div class="home-page">${upcoming?.date === today ? '' : window.clubMemberLabel.todayBox(today, state.events.filter(event => event.date === today && !event.cancelled).length, '<a class="btn btn-text today-more" href="#events" data-route="events">일정 더 보기</a>')}
       <header class="list-tools"><h1 class="sr-only">운영 홈</h1><p>${summary}</p><button class="btn btn-secondary btn-small" type="button" data-action="open-event">${icon('plus',17)} 새 일정</button></header>
       <div id="home-now">${renderNow(upcoming)}</div>
       <div id="home-flows">${renderFlows(flows, upcoming?.id)}</div>
@@ -407,7 +407,8 @@
       4:() => ['마무리한 일정', '마무리를 확정했어요.', attendance(), open('마무리 보기', 'settlement')]
     }[stage]();
     return `<section class="panel now-card" aria-labelledby="next-event-title" data-fresh>
-      <p class="now-when">${kicker} · ${escape(kindPrefix(event))}${fullDate(event.date)} · ${escape(event.time)}${event.endTime ? '–'+escape(event.endTime) : ''}</p>
+      ${event.date === today ? `<div class="today-in">${window.clubMemberLabel.todayHead(today)}</div><p class="now-when">${escape(kindPrefix(event))}${escape(event.time)}${event.endTime ? '–'+escape(event.endTime) : ''}</p>`
+        : `<p class="now-when">${kicker} · ${escape(kindPrefix(event))}${fullDate(event.date)} · ${escape(event.time)}${event.endTime ? '–'+escape(event.endTime) : ''}</p>`}
       <h2 id="next-event-title">${pinMark(event)}${escape(event.title)}</h2>
       <p class="now-fact">${fact}</p>${nowSteps(stage)}${numbers}
       <div class="now-actions">${actions}</div></section>`;
