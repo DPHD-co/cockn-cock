@@ -31,10 +31,12 @@ export function redrawCalendar(root, redraw) {
 
 export function animateCalendarFold(panel, opening) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // data-folding first: an open panel otherwise lays its rows out on the page (styles.css, sticky 월 제목) and has no
+  // height of its own to measure.
+  panel.dataset.folding = '';
   const height = panel.getBoundingClientRect().height;
   const style = getComputedStyle(panel);
   panel.inert = true;
-  panel.dataset.folding = '';
   const animation = panel.animate(opening ? [{ height: '0px' }, { height: `${height}px` }] :
     [{ height: `${height}px` }, { height: '0px' }], {
     duration: parseFloat(style.getPropertyValue('--dur-arrive')),
