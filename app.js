@@ -166,6 +166,7 @@
     <div class="menu-panel"><header class="mobile-nav-header">${brand()}</header><div class="mobile-nav-links">
       ${platformHome ? `<a class="platform-link" href="${escape(platformHome)}">콕콕콕! 모임 목록</a>` : ''}
       ${menuLinks(menuPage(), memberView(currentRoute))}
+      <div class="mobile-nav-account">${viewSwitch(memberView(currentRoute))}</div>
     </div></div>`;
 
     navScroll = Math.max(window.scrollY, 0);
@@ -236,11 +237,10 @@
           <a class="topbar-brand" href="#home" data-route="home"><img class="brand-mark" width="32" height="32" src="${escape(brandAsset)}" alt=""><strong>썬콕19</strong></a>
           <button type="button" class="icon-button topbar-menu" data-action="open-menu" aria-label="메뉴 열기" aria-haspopup="dialog" aria-controls="mobile-navigation" aria-expanded="false">${menuIcon}</button>
         </div></header>
-        <div class="topbar-sub">
-          ${eventDetail ? `<a class="btn btn-text schedule-back" href="#events" data-route="events">${icon('arrow-left',18)} 뒤로</a>` : `<span class="topbar-place">${currentLabel(currentRoute)}</span>`}
-          <div class="topbar-actions">${schedule && !eventDetail
-            ? `<button class="btn btn-text" type="button" data-action="open-event">${icon('plus', 16)} 새 일정</button>` : ''}${viewSwitch(member)}<span class="demo-label"><i></i> 가상 데이터 체험</span></div>
-        </div>
+        ${schedule ? `<div class="topbar-sub">
+          ${eventDetail ? `<a class="btn btn-text schedule-back" href="#events" data-route="events">${icon('arrow-left',18)} 뒤로</a>` : `<span class="sr-only">${currentLabel(currentRoute)}</span>`}
+          ${eventDetail ? '' : `<button class="btn btn-text" type="button" data-action="open-event">${icon('plus', 16)} 새 일정</button>`}
+        </div>` : ''}
         <main class="main-content" id="main-content" tabindex="-1"></main>
         ${tabBar(menuPage(), member)}
       </div>`;
@@ -537,8 +537,9 @@
   window.matchMedia('(max-width: 700px)').addEventListener('change', event => {
     if (!event.matches) closeMobileMenu(false, true);
     if (roleSwitchFocus?.isConnected && !roleSwitchFocus.getClientRects().length) {
-      const visible = event.matches ? '.topbar-sub .view-switch' : '.sidebar .view-switch';
-      app.querySelector(`${visible} [data-route="${CSS.escape(roleSwitchFocus.dataset.route)}"]`)?.focus({preventScroll:true});
+      // On a phone the switch lives in the menu: focus goes to the menu button that opens it.
+      (event.matches ? app.querySelector('.topbar-menu')
+        : app.querySelector(`.sidebar .view-switch [data-route="${CSS.escape(roleSwitchFocus.dataset.route)}"]`))?.focus({preventScroll:true});
     }
   });
   async function handleClick(ev) {

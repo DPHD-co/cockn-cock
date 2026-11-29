@@ -106,7 +106,6 @@ body:has(.admin-app) .site-header { display: none; }
 /* Buttons that carry demo link styles. */
 button.nav-link { width: 100%; border: 0; background: transparent; text-align: left; }
 
-.mobile-nav-account { margin: var(--space-16) var(--space-8) 0; padding-top: var(--space-16); border-top: 1px solid var(--menu-line); }
 :is(form[aria-busy="true"] button[type="submit"], button[data-pending]):not([hidden]) { position: relative; }
 button[data-pending]:not([hidden])::after { content: ''; position: absolute; inset: auto .75rem 4px; height: 2px; border-radius: 1px; background: currentColor; opacity: .6; pointer-events: none; }
 

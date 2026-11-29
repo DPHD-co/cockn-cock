@@ -647,10 +647,10 @@ export function adminShell(section, contents, club, user, hasEvent = false) {
         <a class="topbar-brand" href="${esc(club.home)}"><img class="brand-mark" width="32" height="32" src="/assets/shuttlecock-icon-96.png" alt=""><strong>${esc(club.name)}</strong></a>
         <button type="button" class="icon-button topbar-menu" data-action="admin-menu" aria-label="메뉴 열기" aria-haspopup="dialog" aria-controls="dialog">${menuIcon}</button>
       </div></header>
-      <div class="topbar-sub">
-        ${eventDetail ? button(`${icon('arrow-left', 18)} 뒤로`, 'event-list', { css: 'text schedule-back' }) : `<span class="topbar-place">${title}</span>`}
-        <div class="topbar-actions">${schedule && !hasEvent ? button(`${icon('plus', 16)} 새 일정`, 'new-event', { css: 'text' }) : ''}${user ? '' : accountActions(user)}</div>
-      </div>
+      ${schedule ? `<div class="topbar-sub">
+        ${eventDetail ? button(`${icon('arrow-left', 18)} 뒤로`, 'event-list', { css: 'text schedule-back' }) : `<span class="sr-only">${title}</span>`}
+        ${hasEvent ? '' : button(`${icon('plus', 16)} 새 일정`, 'new-event', { css: 'text' })}
+      </div>` : ''}
       <main class="main-content admin-content" id="main-content" tabindex="-1">${contents}</main>
       ${adminTabBar(section, user)}
     </div>
