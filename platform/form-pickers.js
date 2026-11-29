@@ -21,14 +21,21 @@
   };
   const button = (text, attrs) => make('button', text, { type: 'button', ...attrs });
 
+  // The moment a field's choice must come after, 'YYYY-MM-DDTHH:MM' in 한국 시간 (the demo's fixed clock in 가상 체험).
   function voteStart(field) {
     const form = field.form;
-    if (form?.dataset.form !== 'event' || !['deadline', 'deadlineTime'].includes(field.name)) return '';
-    if (form.elements.namedItem('pollOpen')?.checked) return window.clubModel.demoNow;
-    if (!form.elements.namedItem('open')?.checked) return '';
-    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'short' })
-      .format(new Date()).replace(' ', 'T');
+    if (form?.dataset.form !== 'event') return '';
+    const demo = form.elements.namedItem('pollOpen');
+    const now = () => demo ? window.clubModel.demoNow
+      : new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'short' }).format(new Date()).replace(' ', 'T');
+    // 새 일정은 지금 이후로만 (사용자 결정 2026-11-29): its date and start time. 일정 수정 (data-id) keeps past records editable.
+    if (['date', 'time'].includes(field.name)) return form.dataset.id ? '' : now();
+    if (!['deadline', 'deadlineTime'].includes(field.name)) return '';
+    if (!(demo ?? form.elements.namedItem('open'))?.checked) return '';
+    return now();
   }
+  // The date a time-only field's choices fall on: the event's date for its start, the deadline's day for 마감 시간.
+  const dayOf = field => field.form?.elements.namedItem(field.name === 'time' ? 'date' : 'deadline')?.value;
 
   function calendar(panel, date, onPick, min, max) {
     const initialDay = date || today();
@@ -259,7 +266,7 @@
           const minutes = clockChoices('분', 6, 10, minute, value => { minute = value; });
           refreshClock = () => {
             const start = voteStart(field);
-            const dateValue = date ? day : field.form?.elements.namedItem('deadline')?.value;
+            const dateValue = date ? day : dayOf(field);
             for (const choice of hours.querySelectorAll('button')) {
               choice.disabled = Boolean(start && dateValue && `${dateValue}T${choice.textContent}:50` <= start);
             }
@@ -277,9 +284,9 @@
             }
             const value = (date ? day + 'T' : '') + hour + ':' + minute;
             const start = voteStart(field);
-            const deadline = date ? value : `${field.form?.elements.namedItem('deadline')?.value ?? ''}T${value}`;
+            const deadline = date ? value : `${dayOf(field) ?? ''}T${value}`;
             if (start && deadline <= start) {
-              error.textContent = '투표 마감은 투표를 여는 시각보다 늦어야 해요.';
+              error.textContent = field.name === 'time' ? '일정은 지금 이후 시각으로만 만들 수 있어요.' : '투표 마감은 투표를 여는 시각보다 늦어야 해요.';
               return;
             }
             const check = field.cloneNode();

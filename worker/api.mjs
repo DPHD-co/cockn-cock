@@ -627,6 +627,9 @@ function ensureVoteStartsBeforeDeadline(event, previous) {
 
 async function addEvent(db, club, body) {
   const data = validateEvent(body);
+  // 새 일정은 지금 이후로만 (사용자 결정 2026-11-27 달력, 2026-11-29 만들기 창): a start that has gone leaves no time for
+  // a vote deadline. A past event's record is still fixed through 일정 수정 (updateEvent), which does not check this.
+  if (toEpoch(data.date + 'T' + data.time) <= currentSeconds()) bad('일정은 지금 이후 시각으로만 만들 수 있어요.');
   ensureVoteStartsBeforeDeadline(data);
   const id = crypto.randomUUID();
   await db.batch([

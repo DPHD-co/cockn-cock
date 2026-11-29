@@ -364,16 +364,22 @@ test('member overview opens without sign-in for when and deadlines, and limits r
   const { cookie } = await adminLogin(first);
   const futureDate = offset => new Date(Date.now() + (9 + offset * 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
 
+  // 새 일정은 지금 이후로만 만들어져서 (api.mjs addEvent), a past one is made ahead and moved back with 일정 수정.
   async function addEvent(title, date, published = true, open = true) {
-    const response = await request(first, '/admin/events', {
-      method: 'POST', cookie, body: {
-        title, date, time: '10:00', endTime: '13:00', place: '가상 운동장',
-        deadline: date + 'T09:00', earlyTime: '09:30', lateTime: '09:50',
-        notes: '목록에는 나오지 않는 상세 안내', published, open
-      }
-    });
+    const body = {
+      title, date, time: '10:00', endTime: '13:00', place: '가상 운동장',
+      deadline: date + 'T09:00', earlyTime: '09:30', lateTime: '09:50',
+      notes: '목록에는 나오지 않는 상세 안내', published, open
+    };
+    const past = date < futureDate(0);
+    const ahead = past ? { ...body, date: futureDate(1), deadline: futureDate(1) + 'T09:00' } : body;
+    const response = await request(first, '/admin/events', { method: 'POST', cookie, body: ahead });
     assert.equal(response.status, 201);
-    return (await response.json()).event;
+    const event = (await response.json()).event;
+    if (!past) return event;
+    const moved = await request(first, '/admin/events/' + event.id, { method: 'PATCH', cookie, body });
+    assert.equal(moved.status, 200);
+    return (await moved.json()).event;
   }
 
   // 13 events without an open vote, then three open votes further out (FLOW.md 7-10): every open vote comes, the
