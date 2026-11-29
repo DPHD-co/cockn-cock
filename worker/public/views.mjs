@@ -2,7 +2,7 @@ import { shuttlecockMark } from './shuttlecock.mjs';
 import { loadingCenter, shellSkeleton } from './skeleton.mjs';
 import { awaitingVote, eventStage, finished, flowOrder, koreanNow, memberOrder } from './flow.mjs';
 import { calendarBlock, calendarDayPanel, calendarPanel, calendarToggle } from './calendar.mjs';
-import { genderChoices, gradeChoices, memberFacts, memberNameTag, todayHead } from './member-label.mjs';
+import { genderChoices, gradeChoices, memberFacts, memberNameTag, todayBox, todayHead } from './member-label.mjs';
 
 // Markup follows the demo (app.js, screens.js, share.js) so both share styles.css and share.css. See DESIGN.md.
 const escapeChars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -363,8 +363,12 @@ export function noticeScreen(notice) {
 }
 
 // The place before sign-in (worker/api.mjs listPublic, fetchPublic give null).
+// What waits for sign-in (사용자 요청 2026-11-29): a quiet grey bar with a light passing over it, low in the page's
+// order, that opens the 로그인 dialog when pressed; reading programs hear 로그인 후 보여요.
 function placeText(event) {
-  return event.place === null ? '<span class="member-locked">로그인 후 보여요</span>' : esc(event.place);
+  return event.place === null
+    ? '<button type="button" class="member-locked" data-action="sign-in"><span class="member-locked-bar" aria-hidden="true"></span><span class="sr-only">로그인 후 보여요</span></button>'
+    : esc(event.place);
 }
 
 const slotWords = { early: '선발', late: '후발', no: '불참' };
@@ -387,12 +391,13 @@ function memberEventState(event, signedIn = true) {
 
 function nextEventCard(event, signedIn) {
   const state = memberEventState(event, signedIn);
-  // Today's event needs no 오늘 일정 label: TODAY above it says so.
-  const kind = event.cancelled ? '취소된 일정' : event.canVote ? '참석 투표' : event.date === today() ? '' : '다음 일정';
+  // Today's event card opens with TODAY and the date instead of a label.
+  const isToday = event.date === today();
+  const kind = event.cancelled ? '취소된 일정' : event.canVote ? '참석 투표' : '다음 일정';
   const deadline = event.deadline ? `<div><dt>투표 마감</dt><dd>${esc(deadlineLabel(event.deadline))}</dd></div>` : '';
   return `<article class="public-share-card member-next" aria-labelledby="member-next-title">
-    <header class="public-story-head share-art--vote">${courtLines}${kind || event.pinnedAt ? `<span class="public-share-type">${kind}${pinMark(event)}</span>` : ''}
-      <h2 id="member-next-title" class="public-title">${esc(event.title)}</h2><time datetime="${esc(event.date)}">${esc(dateLine(event))}</time></header>
+    <header class="public-story-head share-art--vote">${courtLines}${isToday ? `<div class="today-in">${todayHead(today())}</div>${pinMark(event)}` : `<span class="public-share-type">${kind}${pinMark(event)}</span>`}
+      <h2 id="member-next-title" class="public-title">${esc(event.title)}</h2><time datetime="${esc(event.date)}">${esc(isToday ? `${event.time}–${event.endTime}` : dateLine(event))}</time></header>
     <div class="public-share-content">
       <dl class="public-event-facts"><div><dt>장소</dt><dd>${placeText(event)}</dd></div>${deadline}</dl>${countsBlock(event.counts, event)}
       <p class="member-answer">${state.note}</p>
@@ -493,7 +498,9 @@ export function homeScreen({ events, notices }, club, user = null) {
   const signedIn = Boolean(user);
   const first = next ? nextEventCard(next, signedIn) : noNextCard();
   const day = today();
-  return memberPage(`<h1 class="sr-only" tabindex="-1">${esc(club.name)} 모임 홈</h1>${todayHead(day, events.some(event => event.date === day && !event.cancelled))}${user?.organizer ? pinCard(user) : ''}${first}
+  const todays = events.filter(event => event.date === day && !event.cancelled).length;
+  const box = next?.date === day ? '' : todayBox(day, todays, '<a class="today-more" href="#event">일정 더 보기</a>');
+  return memberPage(`<h1 class="sr-only" tabindex="-1">${esc(club.name)} 모임 홈</h1>${box}${user?.organizer ? pinCard(user) : ''}${first}
     ${waiting.length ? memberListCard('member-waiting', `응답할 투표 ${waiting.length}개`, waiting.map(event => memberEventRow(event, signedIn)), '') : ''}
     ${later.length ? memberListCard('member-events', '이후 일정', later.map(event => memberEventRow(event, signedIn)), '') : ''}
     ${memberListCard('member-notices', '공지', notices.map(memberNoticeRow), '게시된 공지가 없어요.')}${signedIn ? '' : signInCard}`);
@@ -734,7 +741,8 @@ export function homeNow(detail, listing = null, fresh = false) {
   const own = (listing?.events ?? []).some(item => item.id === event.id && awaitingVote(item))
     ? button('내 응답은 아직이에요 · 지금 하기', 'my-vote', { id: event.id, css: 'text now-own' }) : '';
   return `<section class="panel now-card" aria-labelledby="next-event-title"${fresh ? ' data-fresh' : ''}>
-    <p class="now-when">${kicker} · <time datetime="${esc(`${event.date}T${event.time}`)}">${esc(`${kindPrefix(event)}${fullDate(event.date)} · ${event.time}–${event.endTime}`)}</time></p>
+    ${event.date === today() ? `<div class="today-in">${todayHead(today())}</div><p class="now-when"><time datetime="${esc(`${event.date}T${event.time}`)}">${esc(`${kindPrefix(event)}${event.time}–${event.endTime}`)}</time></p>`
+      : `<p class="now-when">${kicker} · <time datetime="${esc(`${event.date}T${event.time}`)}">${esc(`${kindPrefix(event)}${fullDate(event.date)} · ${event.time}–${event.endTime}`)}</time></p>`}
     <h2 id="next-event-title">${pinMark(event)}${esc(event.title)}</h2>
     <p class="now-fact">${fact}</p>${nowSteps(stage)}${numbers}
     <div class="now-actions">${actions}</div>${own}</section>`;
@@ -812,7 +820,8 @@ export function adminHome({ events, notices }, upcoming, last = null, listing = 
   const recent = notices.slice(0, 3).map(notice => homeRow('edit-notice', notice.id, `${pinMark(notice)}${esc(notice.title)}`,
     `<time datetime="${esc(notice.date)}">${esc(shortDate(notice.date))}</time>${notice.published ? '' : ' · 비공개'}`));
   const day = today();
-  return `<div class="home-page">${todayHead(day, events.some(event => event.date === day && !event.cancelled))}
+  const todays = events.filter(event => event.date === day && !event.cancelled).length;
+  return `<div class="home-page">${upcoming?.event.date === day ? '' : todayBox(day, todays, button('일정 더 보기', 'tab', { id: 'event', css: 'text today-more' }))}
     <header class="list-tools"><h1 tabindex="-1" class="sr-only">운영 홈</h1><p>${esc(flowSummary(events))}</p>${button(`${icon('plus', 17)} 새 일정`, 'new-event', { css: 'secondary small' })}</header>
     <div id="home-now">${homeNow(upcoming, listing, true)}</div>
     <div id="home-flows">${homeFlows(events, upcoming?.event.id)}</div>

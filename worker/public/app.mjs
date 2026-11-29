@@ -776,7 +776,7 @@ async function doAction(action, itemId, tab) {
       render();
       writeHash({ replace: true });
       showMessage('로그아웃했어요.');
-      main.querySelector(desktopNavigation.matches ? '.sidebar-user[data-action="sign-in"]' : '.topbar [data-action="sign-in"]')?.focus({ preventScroll: true });
+      main.querySelector(desktopNavigation.matches ? '.sidebar-user[data-action="sign-in"]' : '.member-sign-in [data-action="sign-in"]')?.focus({ preventScroll: true });
       break;
     // Keep the public screen in place while the member signs in over it.
     case 'sign-in':

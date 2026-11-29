@@ -24,9 +24,13 @@ export function memberNameTag(member, escape) {
   return `<strong class="member-label" data-gender="${gender}">${escape(member.name)}${label}</strong>`;
 }
 
-// TODAY at the top of both homes (사용자 결정 2026-11-29): the day of the month made big ("29일 일정") so today stands out,
-// and "일정이 없습니다" under it when nothing is on today. day is today's YYYY-MM-DD (Asia/Seoul).
-export function todayHead(day, hasEvent) {
-  return `<header class="today-head"><p class="today-label">TODAY</p><h2 class="today-date"><strong>${Number(day.slice(8, 10))}일</strong> 일정</h2>${
-    hasEvent ? '' : '<p class="today-empty">일정이 없습니다</p>'}</header>`;
+// TODAY inside the first card of both homes (사용자 결정 2026-11-29): a grey TODAY and today's date with its day of the
+// week, the day of the month bold ("29일 일요일"). It heads today's event card; with nothing on today it is a card of its
+// own: 일정 없음 and a way to the 일정 tab (todayBox). day is today's YYYY-MM-DD (Asia/Seoul).
+const weekdays = '일월화수목금토';
+export function todayHead(day) {
+  return `<p class="today-label">TODAY</p><p class="today-date"><strong>${Number(day.slice(8, 10))}일</strong> ${weekdays[new Date(`${day}T00:00:00Z`).getUTCDay()]}요일</p>`;
+}
+export function todayBox(day, count, more) {
+  return `<section class="today-card" aria-label="오늘 일정">${todayHead(day)}<p class="today-empty">${count ? `일정 ${count}개` : '일정 없음'}</p>${more}</section>`;
 }
