@@ -697,7 +697,11 @@ html.menu-locked body {
 :is(.sidebar, .mobile-navigation) :is(.brand small, .sidebar-footer small) { color: var(--menu-muted); }
 :is(.sidebar, .mobile-navigation) :focus-visible { outline-color: var(--lime); }
 .mobile-navigation :is(.icon-button, .btn-text) { color: var(--menu-text-2); }
-.mobile-navigation :is(.icon-button:hover, .btn-text:not(:disabled):hover) { background: var(--menu-hover); }
+/* Hover faces only where there is a pointer: on a phone the tap that opens the menu leaves :hover on the button under the
+   finger, and its dark square showed before the drawer arrived (사용자 지적 2026-11-29). The menu button has none at all. */
+@media (hover: hover) {
+  .mobile-navigation :is(.icon-button:not(.menu-toggle):hover, .btn-text:not(:disabled):hover) { background: var(--menu-hover); }
+}
 /* Opening: the drawer slides in from the right while the two lines turn upright. Closing (the button, Esc, the dim area) runs
    the same in reverse; picking another section closes at once so it appears right away. */
 @media (prefers-reduced-motion: no-preference) {
@@ -717,6 +721,11 @@ html.menu-locked body {
 @keyframes menu-toggle-in { from { color: var(--ink); } }
 @keyframes menu-toggle-out { to { color: var(--ink); } }
 @keyframes menu-icon-in { from { rotate: 0deg; } }
+/* The page's mark and name step aside as the drawer comes (사용자 요청 2026-11-29): they slide left and fade with the
+   drawer's own timing, and come back as it closes. */
+.topbar-brand { transition: translate var(--dur-arrive) var(--ease-settle), opacity var(--dur-arrive) var(--ease-settle); }
+html:has(.mobile-navigation[open]:not(.is-closing)) .topbar-brand { translate: calc(-1 * var(--space-24)) 0; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .topbar-brand { transition: none; } }
 @keyframes menu-icon-out { to { rotate: 0deg; } }
 /* 섹션 도착 and 하단 메뉴 (DESIGN.md 6): the new section's blocks come in from the side of the menu picked (next: from the
    right, back: from the left; enter: the first screen rises), a quarter of --dur-quick apart; the lime mark slides from
