@@ -1,6 +1,6 @@
 import {
   ApiError, changePin, clientUser, currentSeconds, login, logout, makeMemberCredential,
-  matchingCredentials, membersNamed, readSession, rosterOpenEvents, sameName, spaceless, sql, temporaryPin
+  matchingCredentials, membersNamed, readSession, rosterOpenEvents, sameName, spaceless, sql
 } from './auth.mjs';
 import { audit, organizerActor } from './audit.mjs';
 import { grantOrganizer, issueOrganizer, listOrganizers, organizerName, reissueOrganizer, retireOrganizer } from './organizers.mjs';
@@ -224,9 +224,10 @@ function serializeMember(row) {
 }
 
 async function memberProfile(db, club, id) {
-  const row = await sql(db, 'SELECT id, name, active, gender, memo, grade, birth_year FROM members WHERE id = ? AND club_id = ?', id, club).first();
+  const row = await sql(db, 'SELECT id, name, active, gender, memo, grade, birth_year, birthday FROM members WHERE id = ? AND club_id = ?', id, club).first();
   if (!row) missing();
-  return { member: { ...serializeMember(row), gender: row.gender, memo: row.memo, grade: row.grade, birthYear: row.birth_year } };
+  // The six birthday digits are for organisers only (this is an /api/admin route): the reset puts a member back on them.
+  return { member: { ...serializeMember(row), gender: row.gender, memo: row.memo, grade: row.grade, birthYear: row.birth_year, birthday: row.birthday ?? '' } };
 }
 
 // 급수 and 출생연도 (migrations/0015): '' clears either.
@@ -527,14 +528,14 @@ async function addMember(env, body) {
   const id = crypto.randomUUID();
   const [insert] = await db.batch([
     sql(db, `
-      INSERT INTO members (id, club_id, name, credential_salt, credential_hash, credential_version, gender, memo, grade, birth_year)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      INSERT INTO members (id, club_id, name, credential_salt, credential_hash, credential_version, gender, memo, grade, birth_year, birthday)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       WHERE NOT EXISTS (
         SELECT 1 FROM members WHERE club_id = ? AND ${sameName('name')} IN (?, ?)
           AND credential_version NOT IN (SELECT value FROM json_each(?))
       )
     `, id, club, name, salt, hash, version, gender, memo, grade,
-    /^\d{4}-?\d{2}-?\d{2}$/.test(body.birthday) ? Number(body.birthday.slice(0, 4)) : birthYearOf(birthday), club, spaceless(name), spaceless(name.normalize('NFD')),
+    /^\d{4}-?\d{2}-?\d{2}$/.test(body.birthday) ? Number(body.birthday.slice(0, 4)) : birthYearOf(birthday), birthday, club, spaceless(name), spaceless(name.normalize('NFD')),
     JSON.stringify(candidates.map(row => row.credential_version))),
     rosterOpenEvents(db, club, id)
   ]);
@@ -550,13 +551,18 @@ async function updateMember(env, id, body) {
   const memo = body.memo === undefined ? null : text(body.memo, '회원 메모', 500, true);
   const grade = body.grade === undefined ? null : memberGrade(body.grade);
   const birthYear = body.birthYear === undefined ? undefined : memberBirthYear(body.birthYear);
+  // The six birthday digits an organiser keeps on the member's page for 비밀번호 재설정 ('' clears them). They change only
+  // what a reset uses, never the member's current number.
+  const birthday = body.birthday === undefined ? undefined : body.birthday === '' ? null : parseBirthday(body.birthday);
   // PINs are stored hashed, so a rename cannot be compared with them; a name and credential shared by two members
   // is refused at sign-in instead (auth.mjs login).
   const statements = [sql(db, `
     UPDATE members SET name = COALESCE(?,name), active = COALESCE(?,active),
       gender = COALESCE(?,gender), memo = COALESCE(?,memo), grade = COALESCE(?,grade),
-      birth_year = CASE WHEN ? THEN ? ELSE birth_year END WHERE id = ? AND club_id = ?
-  `, name, active, gender, memo, grade, +(birthYear !== undefined), birthYear ?? null, id, club)];
+      birth_year = CASE WHEN ? THEN ? ELSE birth_year END,
+      birthday = CASE WHEN ? THEN ? ELSE birthday END WHERE id = ? AND club_id = ?
+  `, name, active, gender, memo, grade, +(birthYear !== undefined), birthYear ?? null,
+  +(birthday !== undefined), birthday ?? null, id, club)];
   if (active === 0) statements.push(sql(db, `
     DELETE FROM sessions WHERE member_id = ?
       AND EXISTS (SELECT 1 FROM members WHERE id = ? AND club_id = ? AND active = 0)
@@ -579,32 +585,32 @@ async function updateMember(env, id, body) {
   return { member: serializeMember(row) };
 }
 
-async function resetMember(env, id) {
+// 비밀번호 재설정 (사용자 결정 2026-11-29): the member's number goes back to their stored six birthday digits, not a random
+// one; a member without them gets the digits the organiser enters, which are kept from then on. Every sign-in ends and
+// they choose their own number again (must_change). Another member of the same name already on those digits stops it.
+async function resetMember(env, id, body = {}) {
   const { DB: db, CLUB_SCOPE: club } = env;
-  const target = await sql(db, 'SELECT name, credential_version FROM members WHERE id = ? AND club_id = ?', id, club).first();
+  const target = await sql(db, 'SELECT name, credential_version, birthday FROM members WHERE id = ? AND club_id = ?', id, club).first();
   if (!target) missing();
+  const given = body.birthday === undefined || body.birthday === '' ? null : parseBirthday(body.birthday);
+  const birthday = given ?? target.birthday;
+  if (!birthday) throw new ApiError(409, '저장된 생년월일이 없어요. 생년월일 6자리를 입력해 주세요.');
   const name = target.name.normalize('NFC');
   const candidates = await membersNamed(env, name, target.name);
-  let temporary;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const code = temporaryPin();
-    if (!(await matchingCredentials(env, candidates, code, true)).length) {
-      temporary = code;
-      break;
-    }
+  if ((await matchingCredentials(env, candidates.filter(row => row.id !== id), birthday, true)).length) {
+    throw new ApiError(409, '같은 이름의 다른 회원이 이 생년월일로 로그인해요. 회원 목록을 확인해 주세요.');
   }
-  if (!temporary) throw new ApiError(409, '임시 번호를 만들지 못했어요. 다시 시도해 주세요.');
-  const { hash, salt, version } = await makeMemberCredential(env, temporary);
+  const { hash, salt, version } = await makeMemberCredential(env, birthday);
   const [updated] = await db.batch([
     sql(db, `
       UPDATE members SET credential_salt = ?, credential_hash = ?,
-        credential_version = ?, must_change = 1
+        credential_version = ?, must_change = 1, birthday = ?, birth_year = COALESCE(birth_year, ?)
       WHERE id = ? AND club_id = ? AND name = ? AND credential_version = ?
         AND NOT EXISTS (
           SELECT 1 FROM members WHERE club_id = ? AND ${sameName('name')} IN (?, ?, ?)
             AND credential_version NOT IN (SELECT value FROM json_each(?))
         )
-    `, salt, hash, version, id, club, target.name, target.credential_version, club,
+    `, salt, hash, version, birthday, birthYearOf(birthday), id, club, target.name, target.credential_version, club,
     spaceless(name), spaceless(name.normalize('NFD')), spaceless(target.name),
     JSON.stringify(candidates.map(row => row.credential_version))),
     sql(db, `
@@ -617,7 +623,7 @@ async function resetMember(env, id) {
     `, 'pin-member:' + id, id, version)
   ]);
   if (!updated.meta.changes) throw new ApiError(409, '회원 정보가 변경됐어요. 다시 시도해 주세요.');
-  return { name: target.name, temporaryPin: temporary };
+  return { name: target.name };
 }
 
 function ensureVoteStartsBeforeDeadline(event, previous) {
@@ -1168,14 +1174,14 @@ async function routeAdmin(db, env, url, method, body, user) {
       const result = await updateMember(env, member[1], body);
       const change = [body.name !== undefined && '이름', body.active !== undefined && (body.active ? '다시 활동' : '활동 중지'),
         body.gender !== undefined && '성별', body.memo !== undefined && '메모', body.grade !== undefined && '급수',
-        body.birthYear !== undefined && '출생연도'].filter(Boolean);
+        body.birthYear !== undefined && '출생연도', body.birthday !== undefined && '생년월일'].filter(Boolean);
       await record('member.update', member[1], () => `${result.member.name}${change.length ? ' · ' + change.join(', ') : ''}`);
       return json(result);
     }
     if (method === 'POST' && member[2]) {
       // One's own number changes with 번호 바꾸기, never by a reset (2026-11-29: a self-reset locked the only organiser out).
       if (member[1] === user.id) throw new ApiError(409, '내 계정은 메뉴의 번호 바꾸기를 써 주세요.');
-      const result = await resetMember(env, member[1]);
+      const result = await resetMember(env, member[1], body);
       await record('member.reset', member[1], () => result.name);
       return json(result);
     }

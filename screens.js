@@ -490,22 +490,12 @@
         action('바꿔서 고정하기', 'confirm-pin', dialog.id, { tone: 'primary', extra: `data-kind="${notice ? 'notice' : 'event'}"` }));
     }
 
-    // 비밀번호 재설정's second ask and its 접속 안내 (the live reset-member, credentialDialog). dialog.kind carries the made-up
-    // temporary number; the 가상 체험 saves nothing and nobody's number changes.
+    // 비밀번호 재설정's second ask (the live reset-member): back to the member's birthday.
     function resetDialog(dialog, state) {
       const member = state.members.find(item => item.id === dialog.id);
       if (!member || member.status !== 'active') return '';
-      return confirm('회원 비밀번호 재설정', '<p>지금 번호와 모든 로그인이 바로 끊겨요. 투표·출석 기록은 그대로예요. 임시 번호는 한 번만 보여요.</p>',
-        action('새 임시 번호 만들기', 'confirm-reset-member', member.id, { tone: 'primary' }));
-    }
-
-    function credentialDialog(dialog, state) {
-      const member = state.members.find(item => item.id === dialog.id);
-      if (!member || !dialog.kind) return '';
-      const text = `썬콕19 접속 안내\n성함 ${member.name}\n임시 번호 ${dialog.kind}\n성함을 입력하고 임시 번호 6자리를 입력해 주세요.\n새 PIN을 설정할 때까지 임시 번호로 로그인할 수 있어요.\n${location.href.split('#')[0]}`;
-      return confirm('비밀번호 재설정', `<p>${e(member.name)} 회원에게 이 내용을 개인 메시지로 전달해 주세요. 임시 번호는 이 창을 닫으면 다시 볼 수 없어요.</p>
-        <p class="form-note">가상 체험이라 실제 번호는 바뀌지 않아요.</p>
-        <textarea class="copy-text" readonly rows="6" aria-label="회원 접속 안내">${e(text)}</textarea>`, action('접속 안내 복사', 'copy-invitation', '', { tone: 'primary' }));
+      return confirm('비밀번호 재설정', `<p>${e(member.name)}님의 비밀번호를 생년월일로 되돌려요. 지금 로그인은 모두 끊겨요.</p>`,
+        action('되돌리기', 'confirm-reset-member', member.id, { tone: 'primary' }));
     }
 
     function cancelDialog(dialog, state) {
@@ -557,7 +547,7 @@
     }
 
     return {eventList, eventDetail, notices, members, memberPage, statistics, repeat, eventDialog, noticeDialog, repeatDialog, voteDialog, attendanceDialog, guestDialog, pinDialog, cancelDialog,
-      resetDialog, credentialDialog, actionsDialog};
+      resetDialog, actionsDialog};
   }
 
   window.clubScreens = {
@@ -588,7 +578,6 @@
         pin: view.pinDialog,
         cancel: view.cancelDialog,
         reset: view.resetDialog,
-        credential: view.credentialDialog,
         actions: view.actionsDialog
       }[dialog.type];
       return render ? render(dialog, state) : '';

@@ -3,7 +3,7 @@ import {
   accountActions, adminHome, adminMenu, adminShell, appSections, attendanceForm, attendanceRow, attendanceCount, brand, button,
   countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, homeFlows, homeNow, noticeMenu,
   icon, loader, loadingPage, menuIcon, messagePage,
-  guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberFilterMenu, memberNoticesScreen, memberRowMenu, memberScreen, emptyMemberFilter, memberRecordScreen, membersScreen,
+  guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberFilterMenu, memberNoticesScreen, memberRowMenu, memberScreen, emptyMemberFilter, resetBirthdayForm, memberRecordScreen, membersScreen,
   memberVoteScreen, noticeForm, noticeScreen, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
   rulesScreen, sharePreview, today, voteRoster, voteShareAction, voteSummary,
 } from './views.mjs';
@@ -1136,13 +1136,19 @@ async function doAction(action, itemId, tab) {
       }
       await goTo('members', { memberId: itemId });
       break;
-    case 'reset-member':
-      openDialog('회원 비밀번호 재설정', '<p>지금 번호와 모든 로그인이 바로 끊겨요. 투표·출석 기록은 그대로예요. 임시 번호는 한 번만 보여요.</p>'
-        + button('새 임시 번호 만들기', 'confirm-reset-member', { id: itemId }));
+    // 비밀번호 재설정 (사용자 결정 2026-11-29): back to the member's stored birthday; without one, the digits are asked here
+    // once (and kept). Every sign-in ends; votes and attendance stay.
+    case 'reset-member': {
+      const { member } = await request(`/api/admin/members/${id(itemId)}`);
+      openDialog('비밀번호 재설정', member.birthday
+        ? `<p>${esc(member.name)}님의 비밀번호를 생년월일 ${esc(member.birthday)}로 되돌려요. 지금 로그인은 모두 끊겨요.</p>`
+          + button('되돌리기', 'confirm-reset-member', { id: itemId })
+        : `<p>${esc(member.name)}님의 저장된 생년월일이 없어요. 입력하면 저장하고 그 번호로 되돌려요.</p>` + resetBirthdayForm(itemId));
       break;
+    }
     case 'confirm-reset-member': {
-      const { name, temporaryPin } = await request(`/api/admin/members/${id(itemId)}/reset`, 'POST', {});
-      credentialDialog(name, temporaryPin);
+      const { name } = await request(`/api/admin/members/${id(itemId)}/reset`, 'POST', {});
+      await showSaved(`${name}님의 비밀번호를 생년월일로 되돌렸어요.`);
       break;
     }
     case 'reset-organizer': {
@@ -1336,6 +1342,11 @@ async function doSubmit(kind, itemId, data, form) {
       await update(`${adminEventPath()}/settlement`, 'PUT', settlement, '마무리 기록을 저장했어요.');
       break;
     }
+    case 'reset-member': {
+      const { name } = await request(`/api/admin/members/${id(itemId)}/reset`, 'POST', { birthday: read(data, 'birthday') });
+      await showSaved(`${name}님의 비밀번호를 생년월일로 되돌렸어요.`);
+      break;
+    }
     case 'member': {
       // A changed member stays in sight: the 걸러 보기 goes back to 전체, so their row (and focus on it) is not hidden.
       state.memberFilter = { ...emptyMemberFilter };
@@ -1347,9 +1358,10 @@ async function doSubmit(kind, itemId, data, form) {
           gender: form.querySelector('select[name="gender"] option[selected]')?.value ?? '',
           grade: form.querySelector('select[name="grade"] option[selected]')?.value ?? '',
           birthYear: form.elements.namedItem('birthYear').defaultValue.trim(),
+          birthday: form.elements.namedItem('birthday').defaultValue.trim(),
           memo: form.elements.namedItem('memo').defaultValue.trim(),
         };
-        const updated = { ...profile, birthYear: read(data, 'birthYear'), active: read(data, 'active') === 'true' };
+        const updated = { ...profile, birthYear: read(data, 'birthYear'), birthday: read(data, 'birthday'), active: read(data, 'active') === 'true' };
         const changes = Object.fromEntries(Object.entries(updated).filter(([key, value]) => value !== original[key]));
         if (Object.keys(changes).length) await request(`/api/admin/members/${id(itemId)}`, 'PATCH', changes);
         // Saved (or nothing changed): back to the 회원 명단 with focus on that member's row.

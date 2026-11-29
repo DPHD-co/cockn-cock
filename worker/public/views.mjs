@@ -1259,9 +1259,10 @@ function organizerAccess(member, organizer, me) {
 
 // 회원 정보 (사용자 결정 2026-11-29): 상태 and 역할 are dropdowns like the others, and the button just says 저장.
 function memberForm(member = null, me = null) {
-  const birthday = member ? '' : field('생년월일 6자리', 'birthday', '', {
-      type: 'password', wide: true, attrs: 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required',
-      help: '회원이 첫 로그인에 입력합니다. 가입 처리 후에는 이 화면에서 조회할 수 없어요.',
+  // The six birthday digits: the first login number, and what 비밀번호 재설정 goes back to (사용자 결정 2026-11-29). Kept and
+  // shown to organisers; required for a new member, may be blank for one registered before they were kept.
+  const birthday = field('생년월일 6자리', 'birthday', member ? member.birthday ?? '' : '', {
+      wide: true, attrs: `inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"${member ? '' : ' required'}`,
   });
   return form('member', `<div class="form-grid">${field('이름', 'name', member?.name, { wide: true, attrs: 'maxlength="60" required' })}
     ${birthday}
@@ -1270,6 +1271,13 @@ function memberForm(member = null, me = null) {
     ${member ? field('출생연도', 'birthYear', member.birthYear ?? '', { attrs: 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"' }) : ''}
     ${member ? select('상태', 'active', [['true', '활동 중'], ['false', '활동 중지']], String(member.active)) : select('역할', 'role', [['member', '회원'], ['organizer', '운영진']], 'member')}
     ${textarea('메모 (운영진만 볼 수 있어요)', 'memo', member?.memo, 'rows="3" maxlength="500"')}</div>`, '저장', member?.id, '', passwordAction(member, me));
+}
+
+// 비밀번호 재설정 for a member without stored birthday digits: asked once in the confirm, kept from then on.
+export function resetBirthdayForm(memberId) {
+  return form('reset-member', `<div class="form-grid">${field('생년월일 6자리', 'birthday', '', {
+    wide: true, attrs: 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required',
+  })}</div>`, '되돌리기', memberId);
 }
 
 // Beside 저장, in the same row (사용자 지적 2026-11-29: no section or explanation of its own): 비밀번호 재설정 for someone else
