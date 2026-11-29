@@ -156,8 +156,8 @@ test('only the configured ID and password open the club numbers, from this page 
   assert.equal(signedIn.headers.get('Location'), origin + '/console/');
   assert.match(signedIn.headers.get('Set-Cookie'), /^__Host-console=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=43200; Secure$/);
   const cookie = cookieOf(signedIn);
-  assert.deepEqual(env.DB.sqlite.prepare('SELECT count FROM attempts').all().map(row => row.count), [2, 2],
-    'per place and in total, the two failures still count after the success');
+  assert.deepEqual(env.DB.sqlite.prepare('SELECT count FROM attempts').all().map(row => row.count), [2],
+    'for this place only (no shared budget), the two failures still count after the success');
 
   const list = await receive('/console/', { cookie });
   assert.equal(list.status, 200);
@@ -227,13 +227,13 @@ test('ten wrong passwords from one place lock it for 15 minutes, even with the r
   assert.equal((await signIn({ id: 'console-fixture', password }, { ip: '198.51.100.7' })).status, 303, 'another place still can');
 });
 
-test('twenty wrong passwords from anywhere lock the console for everyone for 15 minutes', async t => {
+test('wrong passwords from other places never lock the 총괄 out: only the place that tried waits', async t => {
   const { signIn } = await setup(t);
-  for (let place = 1; place <= 20; place++) {
+  for (let place = 1; place <= 30; place++) {
     assert.equal((await signIn({ id: 'console-fixture', password: 'wrong-password' }, { ip: `198.51.100.${place}` })).status, 401);
   }
-  // The trade-off (PLATFORM.md 인증): spread-out guessing stops, and so does the right password from a new place.
-  assert.equal((await signIn({ id: 'console-fixture', password }, { ip: '203.0.113.99' })).status, 429);
+  // 사용자 결정 2026-11-29: no shared budget, so someone else's wrong tries cost the right password nothing.
+  assert.equal((await signIn({ id: 'console-fixture', password }, { ip: '203.0.113.99' })).status, 303);
 });
 
 test('the old workers.dev address cannot take a console login: its pages all move, so no form there can pass the Origin check', async t => {
