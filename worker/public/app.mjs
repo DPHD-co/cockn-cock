@@ -3,8 +3,8 @@ import {
   accountActions, adminHome, adminMenu, adminShell, appSections, attendanceForm, attendanceRow, attendanceCount, brand, button,
   countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, homeFlows, homeNow, noticeMenu,
   icon, loader, loadingPage, menuIcon, messagePage,
-  guestForm, homeScreen, loginForm, loginTitle, memberAccess, organizerAccess, memberEventsScreen, memberForm, memberNoticesScreen, memberRecordScreen, membersScreen,
-  memberVoteScreen, noticeForm, noticeScreen, organizerForm, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
+  guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberNoticesScreen, memberScreen, memberRecordScreen, membersScreen,
+  memberVoteScreen, noticeForm, noticeScreen, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
   rulesScreen, sharePreview, today, voteRoster, voteShareAction, voteSummary,
 } from './views.mjs';
 import { shuttlecockMark, spinShuttlecocks } from './shuttlecock.mjs';
@@ -71,6 +71,8 @@ const state = {
   user: null,
   section: 'home',
   selectedEvent: null,
+  selectedMember: null,
+  memberDetail: null,
   selectedNotice: null,
   eventTab: null,
   calendarMonth: null,
@@ -168,6 +170,7 @@ const votePath = () => `/api/votes/${id(state.selectedEvent)}`;
 // A refresh, the back button or the home-screen app reopened on an address shows the same section, event and tab.
 const sessionTabNames = ['poll', 'attendance', 'settlement'];
 let lostEvent = false;
+let lostMember = false;
 
 function readHash() {
   const [section, itemId = '', tab = ''] = location.hash.slice(1).split('/').map(part => {
@@ -178,7 +181,7 @@ function readHash() {
     }
   });
   if (!appSections(state.user).some(([name]) => name === section)) return { section: 'home', itemId: null, tab: null };
-  const item = (section === 'event' || section === 'notices') && itemId ? itemId : null;
+  const item = (section === 'event' || section === 'notices' || section === 'members') && itemId ? itemId : null;
   return { section, itemId: item, tab: section === 'event' && item && operating(state.user) && sessionTabNames.includes(tab) ? tab : null };
 }
 
@@ -189,15 +192,22 @@ function applyHash() {
   // #event is the 일정 list, #event/:id one event (FLOW.md 5); #notices/:id one notice.
   if (section === 'event') state.selectedEvent = itemId;
   if (section === 'notices') state.selectedNotice = itemId;
+  // #members/:id one member's page, #members/new the 회원 추가 page (사용자 결정 2026-11-29: a page, not a dialog).
+  if (section === 'members') state.selectedMember = itemId;
 }
 
 function writeHash({ replace = false } = {}) {
   const hash = state.section === 'event' && state.selectedEvent ? `#event/${id(state.selectedEvent)}${state.eventTab ? `/${state.eventTab}` : ''}`
-    : state.section === 'notices' && state.selectedNotice ? `#notices/${id(state.selectedNotice)}` : `#${state.section}`;
+    : state.section === 'notices' && state.selectedNotice ? `#notices/${id(state.selectedNotice)}`
+    : state.section === 'members' && state.selectedMember ? `#members/${id(state.selectedMember)}` : `#${state.section}`;
   if (location.hash !== hash) history[replace ? 'replaceState' : 'pushState'](null, '', hash);
 }
 
 function noteLostEvent() {
+  if (lostMember) {
+    lostMember = false;
+    showMessage('주소의 회원을 찾지 못해 회원 관리를 열었어요.');
+  }
   if (!lostEvent) return;
   lostEvent = false;
   showMessage('주소의 일정을 찾지 못해 일정 목록을 열었어요.');
@@ -328,6 +338,20 @@ async function load() {
     if (state.selectedEvent) await loadOwnVote(state.selectedEvent);
   }
   if (state.section === 'progress') await loadProgress();
+  if (state.section === 'members') await loadMember();
+}
+
+// One member's page: a member the address names but the club no longer has opens the 회원 명단 instead.
+async function loadMember() {
+  state.memberDetail = null;
+  if (!state.selectedMember || state.selectedMember === 'new') return;
+  try {
+    ({ member: state.memberDetail } = await request(`/api/admin/members/${id(state.selectedMember)}`));
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    state.selectedMember = null;
+    lostMember = true;
+  }
 }
 
 // The screen inside the shell for the section on the address and the person's permission (ROLES.md 권한 표).
@@ -346,6 +370,9 @@ function sectionScreen(voteSaved) {
     return section === 'notices' ? memberNoticesScreen(state.listing) : homeScreen(state.listing, club, user);
   }
   if (section === 'home') return adminHome(state.admin, state.upcoming, state.last, state.listing);
+  if (section === 'members' && state.selectedMember) {
+    return memberScreen(state.memberDetail, state.admin.organizers.find(person => person.id === state.selectedMember), state.user.id);
+  }
   if (section === 'members') return membersScreen(state.admin.members, state.admin.organizers, state.user.id, state.memberGroup);
   if (section === 'notices') return noticesScreen(state.admin.notices);
   if (section === 'progress') return progressScreen(state.period.year, state.period.half, state.progress, state.progressRules ?? state.admin.rules, state.progressGender);
@@ -388,7 +415,7 @@ function clearProtectedView() {
   navigationVersion++;
   busy = false;
   Object.assign(state, {
-    user: null, section: 'home', selectedEvent: null, selectedNotice: null, eventTab: null, admin: null, upcoming: null, last: null, listing: { events: [], notices: [] },
+    user: null, section: 'home', selectedEvent: null, selectedMember: null, memberDetail: null, selectedNotice: null, eventTab: null, admin: null, upcoming: null, last: null, listing: { events: [], notices: [] },
     detail: null, event: null, notice: null, vote: null, eligible: false, progress: [], progressGender: 'all', memberGroup: 'all', calendarMonth: null, calendarDate: '', memberCalendar: null,
   });
   eventSnapshot = null;
@@ -726,16 +753,17 @@ function submitCompleteCode(input) {
 
 // Moves to a section, event, notice or tab. Only a new section, event or notice is fetched; a tab change redraws what is
 // already here. list: the 일정 list (#event) rather than an event; noticeId: one notice (#notices/:id), null for the list.
-async function goTo(section, { eventId = null, noticeId = null, tab = null, push = true, list = false } = {}) {
-  const previous = { section: state.section, selectedEvent: state.selectedEvent, selectedNotice: state.selectedNotice, eventTab: state.eventTab,
+async function goTo(section, { eventId = null, noticeId = null, memberId = null, tab = null, push = true, list = false } = {}) {
+  const previous = { section: state.section, selectedEvent: state.selectedEvent, selectedNotice: state.selectedNotice, selectedMember: state.selectedMember, eventTab: state.eventTab,
     calendarMonth: state.calendarMonth, calendarDate: state.calendarDate };
   const reload = section !== previous.section
     || (section === 'event' && (list ? previous.selectedEvent !== null : eventId !== null && eventId !== previous.selectedEvent))
-    || (section === 'notices' && noticeId !== previous.selectedNotice);
+    || (section === 'notices' && noticeId !== previous.selectedNotice)
+    || (section === 'members' && memberId !== previous.selectedMember);
   // A later menu (or deeper: an event, a notice) comes in from the right, an earlier one (or back to a list) from the left.
   const order = appSections(state.user).map(([name]) => name);
   const step = order.indexOf(section) - order.indexOf(previous.section);
-  const arrive = step > 0 || (!step && !list && (eventId || noticeId)) ? 'next' : 'back';
+  const arrive = step > 0 || (!step && !list && (eventId || noticeId || memberId)) ? 'next' : 'back';
   if (section !== previous.section) Object.assign(state, { calendarMonth: null, calendarDate: '' });
   state.section = section;
   state.eventTab = section === 'event' ? tab : null;
@@ -744,6 +772,7 @@ async function goTo(section, { eventId = null, noticeId = null, tab = null, push
   if (eventId) state.selectedEvent = eventId;
   if (list) state.selectedEvent = null;
   if (section === 'notices') state.selectedNotice = noticeId;
+  if (section === 'members') state.selectedMember = memberId;
   if (reload) {
     try {
       await load();
@@ -840,7 +869,7 @@ async function doAction(action, itemId, tab) {
       const eventId = action === 'open-event' ? itemId : null;
       // 일정 in the menu opens the list, a session its detail (FLOW.md 5), 공지 the list; the screen already shown stays.
       const same = state.section === section
-        && (section === 'event' ? state.selectedEvent === eventId : section !== 'notices' || !state.selectedNotice);
+        && (section === 'event' ? state.selectedEvent === eventId : section === 'members' ? !state.selectedMember : section !== 'notices' || !state.selectedNotice);
       if (!same) dialogOpener = null;
       closeDialog({ instant: !same });
       if (same) break;
@@ -1065,29 +1094,20 @@ async function doAction(action, itemId, tab) {
     case 'copy-last-report':
       await copy(reportText(state.last, club.name));
       break;
+    // 회원 추가 and a member's own page open as pages of 회원 관리 (memberScreen), not dialogs.
     case 'new-member':
-      openDialog('회원 등록', memberForm());
+      await goTo('members', { memberId: 'new' });
       break;
-    case 'edit-member': {
-      // 비밀번호 재설정 lives here (memberAccess); its confirm and the 접속 안내 replace this dialog, and closing any of them
-      // returns to the row's 연필.
-      const { member } = await request(`/api/admin/members/${id(itemId)}`);
-      openDialog('회원 수정', memberForm(member) + memberAccess(member)
-        + organizerAccess(member, state.admin.organizers.find(person => person.id === member.id), state.user.id));
+    case 'edit-member':
+      await goTo('members', { memberId: itemId });
       break;
-    }
     case 'reset-member':
-      openDialog('회원 비밀번호 재설정', '<p>재설정하면 기존 비밀번호와 로그인 상태가 만료됩니다. 임시 번호를 받을 회원이 맞는지 확인해 주세요.</p>'
+      openDialog('회원 비밀번호 재설정', '<p>지금 번호와 모든 로그인이 바로 끊겨요. 투표·출석 기록은 그대로예요. 임시 번호는 한 번만 보여요.</p>'
         + button('새 임시 번호 만들기', 'confirm-reset-member', { id: itemId }));
       break;
     case 'confirm-reset-member': {
       const { name, temporaryPin } = await request(`/api/admin/members/${id(itemId)}/reset`, 'POST', {});
       credentialDialog(name, temporaryPin);
-      break;
-    }
-    case 'new-organizer': {
-      const organizerIds = new Set(state.admin.organizers.map(organizer => organizer.id));
-      openDialog('새 운영진 추가', organizerForm(state.admin.members.filter(member => member.active && !organizerIds.has(member.id))));
       break;
     }
     case 'reset-organizer': {
@@ -1113,22 +1133,22 @@ async function doAction(action, itemId, tab) {
         + button('끄기', 'confirm-remove-organizer', { id: itemId }));
       break;
     }
-    // 운영 권한 켜기 in 회원 수정 (organizerAccess), as 운영진 추가's 회원 명단에서 does.
+    // 운영 권한 켜기 on a member's page (views.mjs organizerAccess).
     case 'grant-organizer': {
       const member = state.admin.members.find(person => person.id === itemId);
       if (!member) return showSaved('회원 명단이 바뀌어 새로 불러왔어요.');
-      state.memberGroup = 'all';
-      dialogOpener = main.querySelector(`[data-action="edit-member"][data-id="${CSS.escape(itemId)}"]`);
       await update(`/api/admin/organizers/${id(itemId)}`, 'PATCH', { active: true },
         `${member.name}님의 운영 권한을 켰어요. 다음에 모임 화면을 열면 운영 메뉴가 보여요.`);
+      // The page redraws with the 운영 권한 on: focus moves to its first action.
+      main.querySelector('[data-action="reset-organizer"]')?.focus({ preventScroll: true });
       break;
     }
     case 'confirm-remove-organizer': {
       // Focus goes back to that member's row in the redrawn list.
       const name = state.admin.organizers.find(person => person.id === itemId)?.name ?? '';
-      state.memberGroup = 'all';
-      dialogOpener = main.querySelector(`[data-action="edit-member"][data-id="${CSS.escape(itemId)}"]`);
+      dialogOpener = null;
       await update(`/api/admin/organizers/${id(itemId)}`, 'PATCH', { active: false }, `${name}님의 운영 권한을 껐어요.`);
+      main.querySelector('[data-action="grant-organizer"]')?.focus({ preventScroll: true });
       break;
     }
     case 'copy-invitation':
@@ -1284,35 +1304,36 @@ async function doSubmit(kind, itemId, data, form) {
       if (itemId) {
         const original = {
           name: form.elements.namedItem('name').defaultValue.trim(),
-          active: form.elements.namedItem('active').defaultChecked,
+          active: form.querySelector('select[name="active"] option[selected]').value === 'true',
           gender: form.querySelector('select[name="gender"] option[selected]').value,
           grade: form.querySelector('select[name="grade"] option[selected]')?.value ?? '',
           birthYear: form.elements.namedItem('birthYear').defaultValue.trim(),
           memo: form.elements.namedItem('memo').defaultValue.trim(),
         };
-        const updated = { ...profile, birthYear: read(data, 'birthYear'), active: data.has('active') };
+        const updated = { ...profile, birthYear: read(data, 'birthYear'), active: read(data, 'active') === 'true' };
         const changes = Object.fromEntries(Object.entries(updated).filter(([key, value]) => value !== original[key]));
-        if (Object.keys(changes).length) await update(`/api/admin/members/${id(itemId)}`, 'PATCH', changes, '회원 정보를 저장했어요.');
-        else closeDialog();
+        if (Object.keys(changes).length) await request(`/api/admin/members/${id(itemId)}`, 'PATCH', changes);
+        // Saved (or nothing changed): back to the 회원 명단 with focus on that member's row.
+        await goTo('members');
+        showMessage(Object.keys(changes).length ? '저장했어요.' : '바뀐 내용이 없어요.');
+        main.querySelector(`[data-action="edit-member"][data-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
       } else {
-        await request('/api/admin/members', 'POST', { ...profile, birthday: read(data, 'birthday') });
-        await showSaved('회원을 등록했어요.');
+        // 역할 운영진: the new member gets the 운영 권한 right away (the same switch as 운영 권한 켜기).
+        const { member } = await request('/api/admin/members', 'POST', { ...profile, birthday: read(data, 'birthday') });
+        // The member is saved either way; if the 운영 권한 cannot be turned on, say so (it can be turned on from their page).
+        let grant = '';
+        if (read(data, 'role') === 'organizer') {
+          try {
+            await request(`/api/admin/organizers/${id(member.id)}`, 'PATCH', { active: true });
+          } catch (error) {
+            if (error.status === 401 || error.name === 'AbortError') throw error;
+            grant = ` 운영 권한은 켜지 못했어요: ${error.message}`;
+          }
+        }
+        await goTo('members');
+        showMessage(`저장했어요.${grant}`);
+        main.querySelector(`[data-action="edit-member"][data-id="${CSS.escape(member.id)}"]`)?.focus({ preventScroll: true });
       }
-      break;
-    }
-    // The 운영 권한 for someone already on the 회원 명단 (ROLES.md 2단계): their account and number stay.
-    case 'organizer-grant': {
-      const member = state.admin.members.find(person => person.id === read(data, 'member'));
-      if (!member) throw new Error('운영 권한을 켤 회원을 골라 주세요.');
-      await update(`/api/admin/organizers/${id(member.id)}`, 'PATCH', { active: true },
-        `${member.name}님의 운영 권한을 켰어요. 다음에 모임 화면을 열면 운영 메뉴가 보여요.`);
-      break;
-    }
-    case 'organizer': {
-      const result = await request('/api/admin/organizers', 'POST', { name: read(data, 'name') });
-      await load();
-      render();
-      credentialDialog(result.organizer.name, result.temporaryPin, true, '운영진 추가');
       break;
     }
     case 'notice': {
@@ -1564,12 +1585,16 @@ function applyFilter(control) {
   if (term) for (const fold of main.querySelectorAll('#attendance details')) fold.open = true;
 }
 
+// 회원 관리's filter chips: the pressed one narrows the list with the name search (applyFilter).
+main.addEventListener('click', event => {
+  const chip = event.target.closest('.filter-chip[data-member-group]');
+  if (!chip) return;
+  state.memberGroup = chip.dataset.memberGroup;
+  for (const other of main.querySelectorAll('.filter-chip[data-member-group]')) other.setAttribute('aria-pressed', String(other === chip));
+  applyFilter(main.querySelector('[data-filter="members"]'));
+});
+
 main.addEventListener('change', event => {
-  if (event.target.matches('[data-member-group]')) {
-    state.memberGroup = event.target.value;
-    applyFilter(main.querySelector('[data-filter="members"]'));
-    return;
-  }
   if (!event.target.matches('[data-progress-gender]')) return;
   state.progressGender = event.target.value;
   applyFilter(main.querySelector('[data-filter="progress"]'));
@@ -1663,7 +1688,7 @@ function followAddress() {
   if (loginPending) return;
   const { section, itemId, tab } = readHash();
   if (state.section === section && (section !== 'event' || (state.selectedEvent === itemId && state.eventTab === tab))
-    && (section !== 'notices' || state.selectedNotice === itemId)) return;
+    && (section !== 'notices' || state.selectedNotice === itemId) && (section !== 'members' || state.selectedMember === itemId)) return;
   navigationVersion++;
   busy = false;
   dialogOpener = null;
@@ -1672,7 +1697,8 @@ function followAddress() {
   Object.assign(control.dataset, { action: 'tab', id: section });
   const event = section === 'event';
   void run(() => goTo(section, {
-    eventId: event ? itemId : null, noticeId: section === 'notices' ? itemId : null, tab, push: false, list: event && !itemId,
+    eventId: event ? itemId : null, noticeId: section === 'notices' ? itemId : null, memberId: section === 'members' ? itemId : null,
+    tab, push: false, list: event && !itemId,
   }), control);
 }
 window.addEventListener('popstate', followAddress);

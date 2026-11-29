@@ -87,6 +87,8 @@
     // #event alone is the 일정 list, as in the live club (DESIGN.md 4).
     if (page === 'event' && !id) return {page:'events'};
     if (page === 'event' || page === 'public-notice' || page === 'public-vote') return {page, id, tab:['attendance','settlement'].includes(tab) ? tab : 'poll'};
+    // #members/:id one member's page, #members/new 회원 추가 (the live memberScreen: a page, not a dialog).
+    if (page === 'members' && id) return {page, id};
     return {page:[...pages, ...memberPages].some(([key]) => key === page) ? page : 'home'};
   }
   function routeTo(target) {
@@ -554,7 +556,14 @@
     const {action,id,kind,member,value} = control.dataset;
     const controlLabel = control.getAttribute('aria-label');
     const event = state.events.find(item => item.id === id);
-    const openTypes = ['event','member','notice','repeat','vote','attendance','guest','share','actions'];
+    const openTypes = ['event','notice','repeat','vote','attendance','guest','share','actions'];
+    if (action === 'open-member') return routeTo(`members/${id || 'new'}`);
+    // 회원 관리's filter chips (the live membersScreen).
+    if (action === 'member-group') {
+      ui.memberStatus = id;
+      renderPage();
+      return app.querySelector(`.filter-chip[data-id="${id}"]`)?.focus({preventScroll:true});
+    }
     // 더보기 (DESIGN.md 6 UX 점검표 15): a dialog opened from the menu takes its place and gives focus back to 더보기 when
     // it closes; a button that saves closes the menu first (the live app does the same in app.mjs).
     const inMenu = Boolean(control.closest('.action-menu'));
@@ -604,7 +613,8 @@
     if (action === 'close-dialog') modal.close();
     // 비밀번호 재설정 (the live reset-member): asked once more, then a made-up temporary number. The 연필 that opened 회원 수정
     // gets the focus back however the dialog closes.
-    if (action === 'reset-member') return openDialog('reset', id, dialogTrigger);
+    // On the member's page (no dialog behind it) focus comes back to the pressed 비밀번호 재설정.
+    if (action === 'reset-member') return openDialog('reset', id, control);
     if (action === 'confirm-reset-member') {
       const temporary = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
       return openDialog('credential', id, dialogTrigger, temporary);
@@ -785,7 +795,7 @@
       // A message about how two fields fit (종료 시간, 후발, 투표 마감) goes when either one or 투표 열기 changes.
       for (const key of ['deadline','deadlineTime','time','endTime','earlyTime','lateTime','date']) input.form.elements.namedItem(key)?.setCustomValidity('');
     }
-    const filter = {'member-status':'memberStatus', 'stats-month':'statsMonth', 'stats-gender':'statsGender'}[input.dataset.filter];
+    const filter = {'stats-month':'statsMonth', 'stats-gender':'statsGender'}[input.dataset.filter];
     if (filter) {
       ui[filter] = input.value;
       renderPage();
@@ -881,8 +891,10 @@
       }
       ui.memberQuery = '';
       ui.memberStatus = 'all';
+      // Back on the list, focus goes to the saved member's row (the live doSubmit member).
+      ui.focusMember = member.id;
       target = 'members';
-      message = '회원 정보를 저장했어요.';
+      message = '저장했어요.';
     } else if (type === 'repeat') {
       Object.assign(state.repeat,{enabled:formData.has('enabled'),weekday:Number(value('weekday')),title:value('title'),time:value('time'),endTime:value('endTime'),
         earlyTime:value('earlyTime'),lateTime:value('lateTime'),deadlineTime:value('deadlineTime'),place:value('place'),deadlineDays:Number(value('deadlineDays'))});
@@ -981,6 +993,10 @@
     if (mobileNav.open) closeMobileMenu(false);
     renderPage({focus:true, arrive:arriveSide(before, currentRoute)});
     window.scrollTo(0,0);
+    if (ui.focusMember) {
+      app.querySelector(`[data-action="open-member"][data-id="${CSS.escape(ui.focusMember)}"]`)?.focus({preventScroll:true});
+      ui.focusMember = null;
+    }
   });
   window.addEventListener('storage', ev => {
     if (ev.key !== model.storageKey) return;

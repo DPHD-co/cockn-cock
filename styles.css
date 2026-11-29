@@ -184,7 +184,7 @@ p { line-height: 1.58; }
    their panel. */
 .list-search { margin-block: 0; }
 .list-search .search-field input { width: 100%; }
-.list-search .filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-8); }
+.list-search .filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-8); }
 .plain-page > .form-note { margin: 0; }
 .plain-page > .notice-list .notice-item:first-child { padding-top: var(--space-16); }
 .plain-page > .notice-list .notice-item:last-child { padding-bottom: var(--space-16); }
@@ -932,3 +932,11 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 /* 회원 관리: "나" beside my own name, the one lime mark in the list (lime = 지금·고른 것; 사용자 결정 2026-11-29). */
 .me-row { display: flex; align-items: center; gap: var(--space-8); }
 .me-mark { display: inline-flex; align-items: center; padding: 0 var(--space-8); border-radius: 6px; background: var(--lime); color: var(--ink); font-size: var(--t3); font-weight: 700; line-height: 1.5; vertical-align: middle; }
+/* A member's page (#members/:id): the name as the page's title, room before the form (사용자 결정 2026-11-29). */
+.member-page-title { margin: var(--space-8) 0 var(--space-16); font-size: var(--t1); }
+/* Filter chips (회원 관리): a row of short choices under the search; the pressed one is lime (lime = 고른 것). */
+.filter-chips { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-8); }
+.filter-chip { display: inline-flex; align-items: center; gap: var(--space-4); min-height: var(--touch-target); padding: 0 var(--space-12); border: 1px solid var(--field-line); border-radius: var(--control-radius); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t3); font-weight: 600; cursor: pointer; }
+.filter-chip span { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.filter-chip[aria-pressed="true"] { border-color: var(--ink); background: var(--lime); }
+.filter-chip[aria-pressed="true"] span { color: var(--ink); }

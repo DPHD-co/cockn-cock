@@ -262,17 +262,17 @@
       const query = ui.memberQuery.trim().toLocaleLowerCase('ko-KR');
       // One list as the live membersScreen: the 운영진 first, then everyone else in order; 운영진 is a filter, not a list.
       const inGroup = member => ui.memberStatus === 'all' || (ui.memberStatus === 'organizer' ? member.role === '운영진' : member.status === ui.memberStatus);
+      const inactiveCount = state.members.filter(member => member.status !== 'active').length;
       const filtered = state.members.map((member, index) => ({ member, index }))
         .sort((a, b) => (a.member.role === '운영진' ? 0 : 1) - (b.member.role === '운영진' ? 0 : 1) || a.index - b.index)
         .map(({ member }) => member)
         .filter(member => inGroup(member) && member.name.toLocaleLowerCase('ko-KR').includes(query));
-      const activeCount = state.members.filter(member => member.status === 'active').length;
-      // The counts sit in the choices, as the live membersScreen.
-      const groupCount = { all: state.members.length, organizer: state.members.filter(member => member.role === '운영진').length, active: activeCount, inactive: state.members.length - activeCount };
-      const controls = `<div class="filters">
-        <label class="search-field">${icon('search')}<input type="search" data-filter="member-query" aria-label="이름 검색" placeholder="이름 검색" value="${e(ui.memberQuery)}"></label>
-        <select data-filter="member-status" aria-label="회원 걸러 보기">${[['all', '전체'], ['organizer', '운영진'], ['active', '활동 중'], ['inactive', '활동 중지']].map(([value, label]) => option(value, `${label} ${groupCount[value]}명`, ui.memberStatus)).join('')}</select>
-      </div>`;
+      // The name search, then filter chips with their counts (the live membersScreen); 활동 중지 only when someone is.
+      const chips = [['all', '전체', state.members.length], ['organizer', '운영진', state.members.filter(member => member.role === '운영진').length], ['inactive', '활동 중지', inactiveCount]]
+        .filter(([value, , count]) => value !== 'inactive' || count || ui.memberStatus === 'inactive')
+        .map(([value, label, count]) => `<button type="button" class="filter-chip" data-action="member-group" data-id="${value}" aria-pressed="${ui.memberStatus === value}">${label} <span>${count}</span></button>`).join('');
+      const controls = `<label class="search-field">${icon('search')}<input type="search" data-filter="member-query" aria-label="이름 검색" placeholder="이름 검색" value="${e(ui.memberQuery)}"></label>
+        <div class="filter-chips" role="group" aria-label="회원 걸러 보기">${chips}</div>`;
       // The live 회원 명단 (views.mjs membersScreen): one row a member, the whole row opens 회원 수정; under the name 급수
       // and age, then what is not the usual (활동 중지, 운영진). 가입일 stays in 회원 수정.
       const year = Number(today.slice(0, 4));
@@ -377,33 +377,33 @@
 
     // 비밀번호 재설정 (the live memberAccess, worker/public/views.mjs): the same section and words under 회원 수정. Here it is
     // a .dialog-body of its own below the form's 취소 · 저장 footer, so its line runs the dialog's width like the footer's.
+    // 비밀번호 재설정, as the live memberAccess: one short line; the confirm says what it does.
     function memberAccess(member) {
       const active = member.status === 'active';
-      return `<section class="dialog-body member-access" aria-labelledby="member-access-title"><h3 id="member-access-title">비밀번호 재설정</h3>
-        <p class="member-access-lead">비밀번호를 잊었거나 로그인이 안 될 때 임시 번호 6자리를 새로 발급합니다. 되돌릴 수 없습니다.</p>
-        <ol class="member-access-steps">
-          <li>기존 비밀번호는 즉시 삭제되고, 모든 기기에서 로그아웃됩니다.</li>
-          <li>발급 후 뜨는 접속 안내(임시 번호 6자리 포함)를 '접속 안내 복사'로 복사해 회원에게 보내 주세요. (창을 닫으면 다시 볼 수 없습니다.)</li>
-          <li>회원은 이름과 임시 번호로 로그인한 뒤, 내 기록의 'PIN 만들기'에서 새 번호로 바꿀 수 있습니다. 운영 권한이 있는 회원은 홈의 '내 번호 정하기'로 새 번호를 정해야 운영 메뉴가 열립니다.</li>
-        </ol>
-        <p class="form-note">※ 기존 투표 및 출석 기록은 그대로 유지됩니다.</p>
+      return `<section class="member-access" aria-labelledby="member-access-title"><h3 id="member-access-title">비밀번호 재설정</h3>
+        <p>임시 번호 6자리를 새로 발급해요.</p>
         <button class="btn btn-secondary" type="button" data-action="reset-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 비밀번호 재설정"${active ? '' : ' disabled'}>비밀번호 재설정</button>
-        ${active ? '' : '<p class="form-note">활동 중지한 회원은 재설정할 수 없어요. 활동 회원으로 저장한 뒤에 할 수 있어요.</p>'}</section>`;
+        ${active ? '' : '<p class="form-note">활동 중지 회원은 재설정할 수 없어요.</p>'}</section>`;
     }
 
-    function memberDialog(dialog, state) {
-      const found = state.members.find(member => member.id === dialog.id);
+    // A member's own page (#members/:id) or 회원 추가 (#members/new), as the live memberScreen: back to 회원 관리, the form
+    // with 역할 and 상태 as dropdowns and one 저장, then 비밀번호 재설정.
+    function memberPage(id, state) {
+      const found = state.members.find(member => member.id === id);
       const member = found || {role: '회원', status: 'active'};
-      return form(dialog, dialog.id ? '멤버 수정' : '멤버 추가',
-        field('이름', input('name', member.name, 'required maxlength="40"'), true)
+      return `<a class="member-back" href="#members" data-route="members">회원 관리</a>
+        <h1 tabindex="-1" class="member-page-title">${found ? e(found.name) : '회원 추가'}</h1>
+        <form data-form="member"${found ? ` data-id="${e(found.id)}"` : ''}><div class="form-grid">`
+        + field('이름', input('name', member.name, 'required maxlength="40"'), true)
         + field('역할', `<select name="role">${['회원', '운영진'].map(role => option(role, role, member.role)).join('')}</select>`)
-        + field('활동 상태', `<select name="status">${option('active', '활동 중', member.status)}${option('inactive', '활동 중지', member.status)}</select>`)
+        + field('상태', `<select name="status">${option('active', '활동 중', member.status)}${option('inactive', '활동 중지', member.status)}</select>`)
         + field('가입일', input('joined', member.joined || today, 'type="date" required'), true)
         + field('성별', `<select name="gender">${genderChoices()
           .map(([value, label]) => option(value, label, member.gender ?? '')).join('')}</select>`)
         + field('급수', `<select name="grade">${gradeChoices().map(([value, label]) => option(value, label, member.grade ?? '')).join('')}</select>`)
         + field('출생연도', input('birthYear', member.birthYear ?? '', 'inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" autocomplete="off" placeholder="예: 1975"'))
-        + field('메모 (운영진만 볼 수 있어요)', `<textarea name="notes" rows="3" maxlength="500">${e(member.notes || '')}</textarea>`, true))
+        + field('메모 (운영진만 볼 수 있어요)', `<textarea name="notes" rows="3" maxlength="500">${e(member.notes || '')}</textarea>`, true)
+        + `</div><div class="form-actions"><button class="btn btn-primary" type="submit">저장</button></div></form>`
         + (found ? memberAccess(found) : '');
     }
 
@@ -492,7 +492,7 @@
     function resetDialog(dialog, state) {
       const member = state.members.find(item => item.id === dialog.id);
       if (!member || member.status !== 'active') return '';
-      return confirm('회원 비밀번호 재설정', '<p>재설정하면 기존 비밀번호와 로그인 상태가 만료됩니다. 임시 번호를 받을 회원이 맞는지 확인해 주세요.</p>',
+      return confirm('회원 비밀번호 재설정', '<p>지금 번호와 모든 로그인이 바로 끊겨요. 투표·출석 기록은 그대로예요. 임시 번호는 한 번만 보여요.</p>',
         action('새 임시 번호 만들기', 'confirm-reset-member', member.id, { tone: 'primary' }));
     }
 
@@ -537,7 +537,7 @@
       return confirm(dialog.kind === 'notice' ? '공지 메뉴' : '일정 메뉴', `<div class="menu-actions action-menu">${buttons.join('')}</div>`, '');
     }
 
-    return {eventList, eventDetail, notices, members, statistics, repeat, eventDialog, memberDialog, noticeDialog, repeatDialog, voteDialog, attendanceDialog, guestDialog, pinDialog, cancelDialog,
+    return {eventList, eventDetail, notices, members, memberPage, statistics, repeat, eventDialog, noticeDialog, repeatDialog, voteDialog, attendanceDialog, guestDialog, pinDialog, cancelDialog,
       resetDialog, credentialDialog, actionsDialog};
   }
 
@@ -548,7 +548,8 @@
         events: () => view.eventList(state),
         event: () => view.eventDetail(route, state),
         notices: () => view.notices(state),
-        members: () => view.members(state, ui),
+        // An address naming no member opens the list, as the live loadMember does.
+        members: () => route.id === 'new' || state.members.some(member => member.id === route.id) ? view.memberPage(route.id, state) : view.members(state, ui),
         stats: () => view.statistics(state, ui),
         repeat: () => view.repeat(state)
       }[route.page]?.();
@@ -560,7 +561,6 @@
       const view = makeView(helpers);
       const render = {
         event: view.eventDialog,
-        member: view.memberDialog,
         notice: view.noticeDialog,
         repeat: view.repeatDialog,
         vote: view.voteDialog,
