@@ -5,7 +5,7 @@
   const modal = document.querySelector('#dialog');
   const mobileNav = document.querySelector('#mobile-navigation');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const menuIcon = '<svg class="menu-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path class="menu-icon-top" d="M4 9h16"/><path class="menu-icon-bottom" d="M4 15h16"/></svg>';
+  const menuIcon = '<svg class="menu-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16"/><path d="M4 15h16"/></svg>';
   let menuClosing = null;
   const toast = document.querySelector('#toast');
   const state = model.load();

@@ -125,7 +125,7 @@ const tones = { primary: 'btn-primary', secondary: 'btn-secondary', quiet: 'btn-
 
 // css takes a tone (secondary, quiet/text, lime, glass) and "compact"/"small"; other words pass through.
 // The phone menu button: two lines that cross into × inside the open menu (styles.css .menu-toggle).
-export const menuIcon = '<svg class="menu-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path class="menu-icon-top" d="M4 9h16"/><path class="menu-icon-bottom" d="M4 15h16"/></svg>';
+export const menuIcon = '<svg class="menu-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16"/><path d="M4 15h16"/></svg>';
 
 // tab opens a session on that tab (poll, attendance, settlement) with open-event.
 // An icon-only button (css 'btn-icon') takes its name from label, shown on hover as the title too.
