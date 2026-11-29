@@ -314,10 +314,11 @@ p { line-height: 1.58; }
 .calendar-date { display: grid; place-items: center; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; border-radius: var(--control-radius); cursor: pointer; }
 .calendar-number { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--mark-radius); font-size: var(--t3); font-variant-numeric: tabular-nums; }
 .calendar-day.is-other { color: var(--neutral-muted); }
-/* Sunday red, Saturday blue (사용자 요청 2026-11-29); gone and spillover days fade the same colour. */
-.calendar-weekdays span:first-child, .calendar-day:nth-child(7n+1) { --weekend: var(--sunday); }
-.calendar-weekdays span:last-child, .calendar-day:nth-child(7n) { --weekend: var(--saturday); }
-.calendar-weekdays span:is(:first-child, :last-child), .calendar-day:is(:nth-child(7n+1), :nth-child(7n)) .calendar-number { color: var(--weekend); }
+/* Sunday red, Saturday blue (사용자 요청 2026-11-29); gone and spillover days fade the same colour. Columns count day cells
+   only (`of .calendar-day`): the chosen date's box is a list item of its own inside the grid. */
+.calendar-weekdays span:first-child, .calendar-day:nth-child(7n+1 of .calendar-day) { --weekend: var(--sunday); }
+.calendar-weekdays span:last-child, .calendar-day:nth-child(7n of .calendar-day) { --weekend: var(--saturday); }
+.calendar-weekdays span:is(:first-child, :last-child), .calendar-day:is(:nth-child(7n+1 of .calendar-day), :nth-child(7n of .calendar-day)) .calendar-number { color: var(--weekend); }
 .calendar-day.is-today .calendar-number { text-decoration: underline; text-underline-offset: 4px; font-weight: 600; }
 .calendar-day.has-events .calendar-number { background: var(--neutral-soft); font-weight: 600; }
 .calendar-day.has-events .calendar-number::after {
@@ -339,9 +340,9 @@ p { line-height: 1.58; }
 /* A day that has gone with nothing on it: a faded number, nothing to press (사용자 결정 2026-11-27). */
 .calendar-day.is-past .calendar-date { cursor: default; }
 .calendar-day.is-past .calendar-number { color: color-mix(in srgb, var(--neutral-muted) 55%, var(--surface)); }
-.calendar-day:is(.is-other, .is-past):is(:nth-child(7n+1), :nth-child(7n)) .calendar-number { color: color-mix(in srgb, var(--weekend) 55%, var(--surface)); }
-.calendar .is-done:is(:nth-child(7n+1), :nth-child(7n)) .calendar-date[aria-pressed="false"] .calendar-number,
-.calendar[data-selected] .has-events:is(:nth-child(7n+1), :nth-child(7n)) .calendar-date[aria-pressed="false"] .calendar-number { color: color-mix(in srgb, var(--weekend) 70%, var(--surface)); }
+.calendar-day:is(.is-other, .is-past):is(:nth-child(7n+1 of .calendar-day), :nth-child(7n of .calendar-day)) .calendar-number { color: color-mix(in srgb, var(--weekend) 55%, var(--surface)); }
+.calendar .is-done:is(:nth-child(7n+1 of .calendar-day), :nth-child(7n of .calendar-day)) .calendar-date[aria-pressed="false"] .calendar-number,
+.calendar[data-selected] .has-events:is(:nth-child(7n+1 of .calendar-day), :nth-child(7n of .calendar-day)) .calendar-date[aria-pressed="false"] .calendar-number { color: color-mix(in srgb, var(--weekend) 70%, var(--surface)); }
 .calendar .calendar-date[aria-pressed="true"] .calendar-number { background: var(--calendar-selected); color: var(--neutral-ink); font-weight: 600; }
 @media (hover: hover) {
   .calendar-number { transition: background-color var(--dur-quick), color var(--dur-quick); }
@@ -372,6 +373,22 @@ p { line-height: 1.58; }
 .calendar-selection .btn { min-height: var(--touch-target); color: var(--neutral-ink); }
 .calendar-selection .btn:hover { background: color-mix(in srgb, var(--calendar-selected) 70%, var(--surface)); }
 .calendar-selection > ul { margin-top: var(--space-8); }
+/* The chosen date's box opens inside the grid under that date's week (사용자 요청 2026-11-29, calendar.mjs calendarBlock).
+   Motion: picking a date starts it; the rows below move down as the box opens from the chosen week (--dur-arrive,
+   --ease-settle), once, and stop when it is whole; the weeks above and the month title stay put. With reduced motion the
+   box is simply there. A lime tail, as wide as the chosen date, joins that date to the box's lime edge. */
+.calendar-detail { grid-column: 1 / -1; display: grid; grid-template-rows: 1fr; margin-bottom: var(--space-8); }
+.calendar-detail > .calendar-selection { min-height: 0; margin: 0; overflow: hidden; }
+.calendar:has(.calendar-detail) .calendar-date[aria-pressed="true"] { position: relative; }
+.calendar:has(.calendar-detail) .calendar-date[aria-pressed="true"] .calendar-number { border-end-start-radius: 0; border-end-end-radius: 0; }
+.calendar:has(.calendar-detail) .calendar-date[aria-pressed="true"]::before {
+  content: ''; position: absolute; left: 50%; width: 36px; translate: -50% 0;
+  top: calc(50% + 17px); bottom: calc(-1 * var(--space-2)); background: var(--calendar-selected);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-detail { animation: calendar-detail-open var(--dur-arrive) var(--ease-settle); }
+}
+@keyframes calendar-detail-open { from { grid-template-rows: 0fr; } }
 .calendar-other-dates { display: grid; gap: var(--space-4); margin-block-start: var(--space-24); }
 .calendar-fold:has(.calendar-selection) + .calendar-other-dates :is(.event-link, .member-record-link):not(:hover, :focus-visible) { color: var(--neutral-muted); }
 .calendar-fold:has(.calendar-selection) + .calendar-other-dates :is(.event-link, .member-record-link):not(:hover, :focus-visible) :is(strong, small, .member-record-meta, .member-record-action) { color: inherit; }
