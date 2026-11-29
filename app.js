@@ -10,7 +10,7 @@
   const toast = document.querySelector('#toast');
   const state = model.load();
   const emptyMemberFilter = {staff:false, inactive:false, gender:'', grade:'', age:''};
-  const ui = {memberQuery:'', memberFilter:{...emptyMemberFilter}, statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
+  const ui = {memberQuery:'', memberFilter:{...emptyMemberFilter}, peopleQuery:'', peopleGroup:'all', statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
   // The live menu names (ROLES.md 3단계: worker/public/views.mjs organizerSections) where the demo has the same screen;
   // 반복 설정 is the demo's own (the live club has 모임 규칙 instead).
   const pages = [
@@ -18,7 +18,8 @@
     ['members','회원 관리','users'], ['stats','반기 집계','chart'], ['repeat','반복 설정','repeat']
   ];
   // 회원 보기: the live member menus (memberSections). The demo has no sign-in, so the top bar switches between views.
-  const memberPages = [['member','홈','home'], ['member-events','일정','calendar'], ['member-notices','공지','megaphone'], ['member-record','내 기록','user']];
+  // 회원 (시안 2026-11-29): the fourth tab is the club's 회원 명단 with each person's 출석 현황; 내 기록 is my own row in it.
+  const memberPages = [['member','홈','home'], ['member-events','일정','calendar'], ['member-notices','공지','megaphone'], ['member-people','회원','users']];
   // 'members' (회원 관리) is an organiser page: only 'member' and 'member-…' are the member view.
   const memberView = route => route.page === 'member' || route.page.startsWith('member-') || route.page.startsWith('public-');
   const paths = {
@@ -90,6 +91,9 @@
     if (page === 'event' || page === 'public-notice' || page === 'public-vote') return {page, id, tab:['attendance','settlement'].includes(tab) ? tab : 'poll'};
     // #members/:id one member's page, #members/new 회원 추가 (the live memberScreen: a page, not a dialog).
     if (page === 'members' && id) return {page, id};
+    if (page === 'member-people' && id) return {page, id};
+    // The old 내 기록 address opens the 회원 tab, with my own row first in it.
+    if (page === 'member-record') return {page:'member-people'};
     return {page:[...pages, ...memberPages].some(([key]) => key === page) ? page : 'home'};
   }
   function routeTo(target) {
@@ -266,7 +270,7 @@
     const content = app.querySelector('#main-content');
     if (arrive) content.dataset.arrive = arrive;
     else delete content.dataset.arrive;
-    content.innerHTML = member ? window.clubShare.renderMember(currentRoute, state, {...helpers, publicReceipts:ui.publicReceipts})
+    content.innerHTML = member ? window.clubShare.renderMember(currentRoute, state, {...helpers, publicReceipts:ui.publicReceipts, ui})
       : currentRoute.page === 'home' ? renderHome()
       : window.clubScreens.renderScreen(currentRoute, state, ui, helpers);
     // The check just made was drawn once (screens.js attendance); a later redraw shows it as it is.
@@ -559,6 +563,11 @@
     const event = state.events.find(item => item.id === id);
     const openTypes = ['event','notice','repeat','vote','attendance','guest','share','actions'];
     if (action === 'open-member') return routeTo(`members/${id || 'new'}`);
+    if (action === 'people-group') {
+      ui.peopleGroup = id;
+      for (const chip of app.querySelectorAll('.filter-chip[data-action="people-group"]')) chip.setAttribute('aria-pressed', String(chip === control));
+      return filterPeople();
+    }
     // 회원 관리's chips (the live membersScreen): Staff and 활동 중지 switch; 성별 · 급수 · 나이대 pick from a short menu.
     if (action === 'toggle-member-filter') {
       ui.memberFilter = {...ui.memberFilter, [id]: !ui.memberFilter[id]};
@@ -793,7 +802,22 @@
     field.reportValidity();
   }
 
+  // 회원 (회원 보기): the name search and the 전체 · 운영진 chips hide rows in place, so typing keeps its focus.
+  function filterPeople() {
+    const query = ui.peopleQuery.trim().toLocaleLowerCase('ko-KR');
+    let shown = 0;
+    for (const row of app.querySelectorAll('.member-people [data-search]')) {
+      row.hidden = !((ui.peopleGroup === 'all' || row.dataset.group === ui.peopleGroup) && row.dataset.search.toLocaleLowerCase('ko-KR').includes(query));
+      if (!row.hidden) shown++;
+    }
+    const empty = app.querySelector('[data-people-empty]');
+    if (empty) empty.hidden = shown > 0;
+  }
   function filterMembers(input) {
+    if (input.dataset.filter === 'people-query') {
+      ui.peopleQuery = input.value;
+      return filterPeople();
+    }
     if (input.dataset.filter !== 'member-query') return;
     ui.memberQuery = input.value;
     const view = document.createElement('template');

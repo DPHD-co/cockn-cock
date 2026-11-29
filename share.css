@@ -862,3 +862,5 @@ html:has(.locked-pill) { overflow: hidden; }
 .locked-pill:hover { background: var(--gray-700); }
 /* 내 기록's last row: 로그아웃, the full width like the page's other buttons, with room above it. */
 .member-logout { display: grid; margin-top: var(--space-24); }
+/* 회원 탭의 한 사람 (시안 2026-11-29): 급수 · 나이 right under the name, quiet, before the 출석 현황 card. */
+.member-person-facts { margin: calc(-1 * var(--space-8)) 0 var(--space-12); color: var(--muted); font-size: var(--t3); }
