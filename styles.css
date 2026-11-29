@@ -74,8 +74,7 @@ p { line-height: 1.58; }
 .topbar-brand strong { min-width: 0; overflow: hidden; font-family: var(--font-display); font-size: var(--t2); font-weight: 400; letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-sub { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: var(--touch-target); color: var(--muted); font-size: var(--t3); }
 .topbar-sub .btn-text { min-height: var(--touch-target); color: var(--muted); font-weight: 400; }
-.topbar-sub > .btn-text:not(.schedule-back) { margin-left: auto; }
-.topbar-sub .schedule-back { gap: var(--space-4); margin-left: calc(-1 * var(--space-8)); padding-inline: var(--space-8) var(--space-12); }
+.topbar-sub > .btn-text { margin-left: auto; }
 .topbar-sub .btn-text:hover { background: var(--neutral-soft); color: var(--ink); }
 .schedule-shell :is(.topbar-inner, .topbar-sub, .main-content) { max-width: 760px; margin-inline: auto; padding-inline: max(var(--space-16), env(safe-area-inset-left)) max(var(--space-16), env(safe-area-inset-right)); }
 .schedule-shell .main-content { --content-top: var(--space-24); }
@@ -929,11 +928,12 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .today-date strong { color: var(--ink); font-weight: 600; }
 .today-empty { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--t3); }
 .today-card .today-more { min-height: var(--touch-target); margin: var(--space-4) 0 calc(-1 * var(--space-8)); padding-inline: 0; color: var(--ink); font-size: var(--t3); font-weight: 600; display: inline-flex; align-items: center; text-decoration: none; }
-/* 회원 관리 names (사용자 결정 2026-11-29): a lime dot before my own name (a thin ink ring keeps it seen on white), a grey
-   운영진 pill after an organiser's, both on the name's line instead of a line of their own. */
+/* 회원 관리 names (사용자 결정 2026-11-29): a plain lime dot before my own name (no ring, 사용자 지적: the ring was too
+   much; 12px so the light lime still reads on white), a quiet grey Staff pill after an organiser's (muted text at the
+   normal weight, below the name in the order of the line), both on the name's line instead of a line of their own. */
 .name-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
-.me-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 1px var(--ink); }
-.role-pill { padding: 0 var(--space-8); border-radius: 6px; background: var(--gray-200); color: var(--ink); font-size: var(--t3); font-weight: 600; line-height: 1.5; }
+.me-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--lime); }
+.role-pill { padding: 0 var(--space-8); border-radius: 6px; background: var(--gray-100); color: var(--muted); font-size: var(--t3); font-weight: 400; line-height: 1.5; }
 /* A member's page (#members/:id): the name as the page's title, room before the form (사용자 결정 2026-11-29). */
 .member-page-title { margin: var(--space-8) 0 var(--space-16); font-size: var(--t1); }
 /* Filter chips (회원 관리, 사용자 지적 2026-11-29: the first ones were too big): 32px to see, 44px to press (the ::before

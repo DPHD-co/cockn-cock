@@ -245,7 +245,7 @@
           <button type="button" class="icon-button topbar-menu" data-action="open-menu" aria-label="메뉴 열기" aria-haspopup="dialog" aria-controls="mobile-navigation" aria-expanded="false">${menuIcon}</button>
         </div></header>
         ${schedule ? `<div class="topbar-sub">
-          ${eventDetail ? `<a class="btn btn-text schedule-back" href="#events" data-route="events">${icon('arrow-left',18)} 뒤로</a>` : `<span class="sr-only">${currentLabel(currentRoute)}</span>`}
+          ${eventDetail ? `<a class="member-back" href="#events" data-route="events">일정</a>` : `<span class="sr-only">${currentLabel(currentRoute)}</span>`}
           ${eventDetail ? '' : `<button class="btn btn-text" type="button" data-action="open-event">${icon('plus', 16)} 새 일정</button>`}
         </div>` : ''}
         <main class="main-content" id="main-content" tabindex="-1"></main>
@@ -644,6 +644,22 @@
     // From a row's menu, focus returns to the row (trigger), not to the menu button the dialog replaces.
     if (action === 'reset-member') return openDialog('reset', id, trigger);
     // 비밀번호 재설정 goes back to the member's birthday (the live resetMember); the 가상 체험 changes nobody's number.
+    if (action === 'delete-member') return openDialog('delete-member', id, control);
+    // 회원 삭제 (the live deleteMember): the member and their place, 투표, 출석 and 인정 on every event go.
+    if (action === 'confirm-delete-member') {
+      const found = state.members.find(item => item.id === id);
+      if (!found) return modal.close();
+      state.members = state.members.filter(item => item.id !== id);
+      for (const event of state.events) {
+        event.roster = event.roster.filter(member => member !== id);
+        for (const map of [event.votes, event.lunch, event.attendance, event.recognized]) if (map) delete map[id];
+        if (event.signupOrder) event.signupOrder = event.signupOrder.filter(member => member !== id);
+      }
+      dialogTrigger = null;
+      modal.close();
+      persist(`${found.name}님을 삭제했어요.`);
+      return routeTo('members');
+    }
     if (action === 'confirm-reset-member') {
       const found = state.members.find(item => item.id === id);
       modal.close();
@@ -836,6 +852,13 @@
     }
   });
 
+  // 전화번호 as the live memberPhone keeps it: digits with dashes (010-1234-5678, 02-123-4567); anything else as typed.
+  function phoneOf(text) {
+    const digits = text.replace(/[\s.()-]/g, '').replace(/^\+82(?=[1-9])/, '0').replace(/^\+820/, '0');
+    if (!/^0\d{8,10}$/.test(digits)) return text;
+    const head = digits.startsWith('02') ? 2 : /^050\d/.test(digits) ? 4 : 3;
+    return [digits.slice(0, head), digits.slice(head, -4), digits.slice(-4)].join('-');
+  }
   document.addEventListener('submit', ev => {
     const form = ev.target;
     const type = form.dataset.form;
@@ -911,7 +934,7 @@
       const isNew = !id;
       const member = state.members.find(item => item.id === id) || {id:idFor('member'),joined:today};
       if (isNew) state.members.push(member);
-      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender') || (member.gender ?? ''),grade:value('grade'),affiliation:value('affiliation'),birthday:value('birthday'),birthYear:/^\d{6}$/.test(value('birthday')) ? (Number(value('birthday').slice(0, 2)) + (Number(value('birthday').slice(0, 2)) > 16 ? 1900 : 2000)) : (member.birthYear ?? null),notes:value('notes')});
+      Object.assign(member,{name:value('name'),role:value('role'),status:value('status'),joined:value('joined'),gender:value('gender') || (member.gender ?? ''),grade:value('grade'),affiliation:value('affiliation'),phone:phoneOf(value('phone')),birthday:value('birthday'),birthYear:/^\d{6}$/.test(value('birthday')) ? (Number(value('birthday').slice(0, 2)) + (Number(value('birthday').slice(0, 2)) > 16 ? 1900 : 2000)) : (member.birthYear ?? null),notes:value('notes')});
       if (member.status === 'inactive') {
         for (const event of state.events) {
           if (event.capacity && event.date >= today && !event.finalized && event.votes[member.id] && event.votes[member.id] !== 'no') {

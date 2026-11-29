@@ -405,6 +405,8 @@
         <h1 tabindex="-1" class="member-page-title">${found ? e(found.name) : '회원 추가'}</h1>
         <form data-form="member"${found ? ` data-id="${e(found.id)}"` : ''}><div class="form-grid">`
         + field('이름', input('name', member.name, 'required maxlength="40"'), true)
+        // 전화번호 (the live memberForm): organisers only, kept as digits with dashes.
+        + field('전화번호', input('phone', member.phone ?? '', 'type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="010-1234-5678"'), true)
         + field('역할', `<select name="role">${['회원', '운영진'].map(role => option(role, role, member.role)).join('')}</select>`)
         + field('상태', `<select name="status">${option('active', '활동 중', member.status)}${option('inactive', '활동 중지', member.status)}</select>`)
         + field('가입일', input('joined', member.joined || today, 'type="date" required'), true)
@@ -417,7 +419,18 @@
         + field('생년월일 6자리', input('birthday', member.birthday ?? '', 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"'))
         + field('메모 (운영진만 볼 수 있어요)', `<textarea name="notes" rows="3" maxlength="500">${e(member.notes || '')}</textarea>`, true)
         // 비밀번호 초기화 beside 저장, as the live passwordAction.
-        + `</div><div class="form-actions"><button class="btn btn-primary" type="submit">저장</button>${found ? `<button class="btn btn-secondary" type="button" data-action="reset-member" data-id="${e(found.id)}" aria-label="${e(found.name)} 비밀번호 초기화"${found.status === 'active' ? '' : ' disabled'}>비밀번호 초기화</button>` : ''}</div></form>`;
+        + `</div><div class="form-actions"><button class="btn btn-primary" type="submit">저장</button>${found ? `<button class="btn btn-secondary" type="button" data-action="reset-member" data-id="${e(found.id)}" aria-label="${e(found.name)} 비밀번호 초기화"${found.status === 'active' ? '' : ' disabled'}>비밀번호 초기화</button>` : ''}</div></form>`
+        // 회원 삭제 (the live memberDelete): not for someone with the 운영 역할.
+        + (found && found.role !== '운영진' ? `<section class="member-access" aria-labelledby="member-delete-title"><h3 id="member-delete-title">회원 삭제</h3>
+          <button class="btn btn-secondary btn-small" type="button" data-action="delete-member" data-id="${e(found.id)}" aria-label="${e(found.name)} 회원 삭제">회원 삭제</button></section>` : '');
+    }
+
+    // 회원 삭제's second ask (the live delete-member).
+    function deleteDialog(dialog, state) {
+      const member = state.members.find(item => item.id === dialog.id);
+      if (!member) return '';
+      return confirm('회원 삭제', `<p>${e(member.name)}님과 투표·출석·줄서기 인정 기록이 모두 지워지고 되돌릴 수 없어요. 기록을 남기려면 활동 중지로 두세요.</p>`,
+        action('삭제', 'confirm-delete-member', member.id, { tone: 'primary' }));
     }
 
     function noticeDialog(dialog, state) {
@@ -556,7 +569,7 @@
       return confirm(dialog.kind === 'notice' ? '공지 메뉴' : '일정 메뉴', `<div class="menu-actions action-menu">${buttons.join('')}</div>`, '');
     }
 
-    return {eventList, eventDetail, notices, members, memberPage, statistics, repeat, eventDialog, noticeDialog, repeatDialog, voteDialog, attendanceDialog, guestDialog, pinDialog, cancelDialog,
+    return {eventList, eventDetail, notices, members, memberPage, deleteDialog, statistics, repeat, eventDialog, noticeDialog, repeatDialog, voteDialog, attendanceDialog, guestDialog, pinDialog, cancelDialog,
       resetDialog, actionsDialog};
   }
 
@@ -592,6 +605,7 @@
         pin: view.pinDialog,
         cancel: view.cancelDialog,
         reset: view.resetDialog,
+        'delete-member': view.deleteDialog,
         actions: view.actionsDialog
       }[dialog.type];
       return render ? render(dialog, state) : '';

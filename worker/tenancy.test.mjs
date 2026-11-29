@@ -279,6 +279,7 @@ test('two clubs in the one database never read or change each other\'s records',
     ['GET', '/admin/members/' + a.member.id],
     ['PATCH', '/admin/members/' + a.member.id, { active: false, gender: 'other', memo: '다른 모임의 변경' }],
     ['POST', '/admin/members/' + a.member.id + '/reset', {}],
+    ['POST', '/admin/members/' + a.member.id + '/delete', {}],
     ['POST', '/admin/notices', { id: a.notice.id, title: '다른 모임이 바꾼 공지', body: '바꾼 본문', published: false }],
     ['PUT', '/admin/progress', { year: 2026, half: 2, memberId: a.member.id, rewarded: true }],
   ]) {
