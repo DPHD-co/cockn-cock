@@ -929,9 +929,11 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
 .today-date strong { color: var(--ink); font-weight: 600; }
 .today-empty { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--t3); }
 .today-card .today-more { min-height: var(--touch-target); margin: var(--space-4) 0 calc(-1 * var(--space-8)); padding-inline: 0; color: var(--ink); font-size: var(--t3); font-weight: 600; display: inline-flex; align-items: center; text-decoration: none; }
-/* 회원 관리: "나" beside my own name, the one lime mark in the list (lime = 지금·고른 것; 사용자 결정 2026-11-29). */
-.me-row { display: flex; align-items: center; gap: var(--space-8); }
-.me-mark { display: inline-flex; align-items: center; padding: 0 var(--space-8); border-radius: 6px; background: var(--lime); color: var(--ink); font-size: var(--t3); font-weight: 700; line-height: 1.5; vertical-align: middle; }
+/* 회원 관리 names (사용자 결정 2026-11-29): a lime dot before my own name (a thin ink ring keeps it seen on white), a grey
+   운영진 pill after an organiser's, both on the name's line instead of a line of their own. */
+.name-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.me-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 1px var(--ink); }
+.role-pill { padding: 0 var(--space-8); border-radius: 6px; background: var(--gray-200); color: var(--ink); font-size: var(--t3); font-weight: 600; line-height: 1.5; }
 /* A member's page (#members/:id): the name as the page's title, room before the form (사용자 결정 2026-11-29). */
 .member-page-title { margin: var(--space-8) 0 var(--space-16); font-size: var(--t1); }
 /* Filter chips (회원 관리): a row of short choices under the search; the pressed one is lime (lime = 고른 것). */

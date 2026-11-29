@@ -277,8 +277,9 @@
       // and age, then what is not the usual (활동 중지, 운영진). 가입일 stays in 회원 수정.
       const year = Number(today.slice(0, 4));
       const rows = filtered.map(member => {
-        const marks = [...memberFacts(member, year), member.role === '운영진' ? '운영진' : '', member.status === 'active' ? '' : '활동 중지'].filter(Boolean).join(' · ');
-        return `<li><button class="event-link" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 수정"><span>${memberNameTag(member, e)}${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
+        // 운영진 as a grey pill on the name's line, as the live membersScreen.
+        const marks = [...memberFacts(member, year), member.status === 'active' ? '' : '활동 중지'].filter(Boolean).join(' · ');
+        return `<li><button class="event-link" type="button" data-action="open-member" data-id="${e(member.id)}" aria-label="${e(member.name)} 회원 수정"><span><span class="name-row">${memberNameTag(member, e)}${member.role === '운영진' ? '<span class="role-pill">운영진</span>' : ''}</span>${marks ? `<small>${marks}</small>` : ''}</span>${icon('chevron-right', 18)}</button></li>`;
       });
       return heading('회원 관리', '', addButton('회원 추가', 'open-member'))
         + `<div class="list-search">${controls}</div>`
