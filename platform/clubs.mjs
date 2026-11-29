@@ -9,7 +9,7 @@ export const CLUBS = [
   {
     slug: 'suncok19',
     name: '썬콕19',
-    subtitle: '일요 배드민턴 모임',
+    subtitle: '배드민턴 모임',
     schedule: '일요일',
     defaultPlace: '당고개 배드민턴체육관',
     adminIdBinding: 'CLUB_ADMIN_ID',

@@ -117,7 +117,7 @@
   function countsSummary(event) {
     const counts = window.clubModel.counts(event);
     const answered = counts.early + counts.late + counts.no;
-    return `<p class="member-counts-note">${answered ? `응답 ${answered}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}` : '아직 응답이 없어요'} · 누가 응답했는지는 보이지 않아요</p>`;
+    return `<p class="member-counts-note">${answered ? `응답 ${answered}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}` : '아직 응답이 없어요'}</p>`;
   }
 
   function voteForm(event, state, helpers) {
@@ -148,7 +148,6 @@
       <form class="public-form" data-form="public-vote" data-id="${helpers.escape(event.id)}">
         ${receiptMember ? `<p class="public-receipt" role="status">${escape(receiptMember.name)}님의 ${escape(receiptVote)} 응답${waiting ? ` · 대기 ${waiting}번` : event.capacity && ownVote !== 'no' ? ' · 참석 확정' : ''}입니다. 마감 전까지 바꿀 수 있어요.</p>
           <input name="member" type="hidden" value="${escape(receiptMember.id)}">` : `
-          <p class="public-form-note">가상 화면입니다. 실제 생년월일이나 개인 PIN을 넣지 마세요.</p>
           <label class="public-field">
             <span>예시 회원</span>
             <select name="member" required>
@@ -160,7 +159,7 @@
             <span>체험 번호</span>
             <input name="demoPin" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" aria-describedby="demo-pin-help" required>
           </label>`}
-        ${receiptMember ? '' : '<p class="public-form-note" id="demo-pin-help">예시 공용 번호는 190019입니다.</p>'}
+        ${receiptMember ? '' : '<p class="public-form-note" id="demo-pin-help">체험 번호는 190019예요.</p>'}
         ${event.capacity ? '<p class="public-form-note">정원이 차면 참석 응답은 대기로 등록돼요. 자리가 나면 순서대로 확정돼요.</p>' : ''}
         <fieldset class="public-choices">
           <legend>참석</legend>
@@ -181,8 +180,7 @@
     if (!coming && !counts.lunch && !counts.no && !counts.waiting) return '<div class="member-counts"><p class="member-counts-head"><strong>응답 현황</strong><span>아직 응답이 없어요</span></p></div>';
     const rows = [[`${event.earlyTime} 선발`, counts.early, 'slot'], [`${event.lateTime} 후발`, counts.late, 'slot'], ['점심 함께', counts.lunch, 'lunch']];
     return `<div class="member-counts"><p class="member-counts-head"><strong>응답 현황</strong><span>참석 ${coming}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}${counts.no ? ` · 불참 ${counts.no}명` : ''}</span></p>
-    <ul>${rows.map(([label, n, tone]) => `<li><span>${escape(label)}</span><strong>${n}명</strong><svg class="member-count-bar" viewBox="0 0 ${Math.max(coming, counts.lunch, 1)} 1" preserveAspectRatio="none" aria-hidden="true"><rect class="member-count-${tone}" width="${n}" height="1"/></svg></li>`).join('')}</ul>
-    <p class="member-counts-note">누가 응답했는지는 보이지 않아요</p></div>`;
+    <ul>${rows.map(([label, n, tone]) => `<li><span>${escape(label)}</span><strong>${n}명</strong><svg class="member-count-bar" viewBox="0 0 ${Math.max(coming, counts.lunch, 1)} 1" preserveAspectRatio="none" aria-hidden="true"><rect class="member-count-${tone}" width="${n}" height="1"/></svg></li>`).join('')}</ul></div>`;
   }
 
   // 회원 보기 (ROLES.md 3단계): the live member screens (worker/public/views.mjs) inside the same shell, one centred column
@@ -247,7 +245,7 @@
     if (event.cancelled) return { action: '일정 확인', primary: false, row: '취소됨', note: '이 일정은 취소됐어요.' };
     if (event.myWaitingPosition) return { action: event.canVote ? '응답 변경' : '일정 확인', primary: false, row: `대기 ${event.myWaitingPosition}번`, note: `내 응답 <strong>대기 ${event.myWaitingPosition}번</strong>` };
     if (event.canVote && event.mySlot) return { action: '응답 변경', primary: false, row: '응답 완료', note: `내 응답 <strong>${slotWords[event.mySlot]}</strong> · 마감 전까지 바꿀 수 있어요.` };
-    if (event.canVote) return { action: '투표하기', primary: true, row: '투표하기', note: '예시 회원을 골라 응답해 볼 수 있어요.' };
+    if (event.canVote) return { action: '투표하기', primary: true, row: '투표하기', note: '' };
     return { action: '일정 확인', primary: false, row: '일정 확인', note: event.pollOpen ? '투표가 마감됐어요.' : '현재는 참석 투표를 받고 있지 않아요.' };
   }
 
@@ -276,7 +274,7 @@
           <h2 id="member-next-title" class="public-title">${escape(event.title)}</h2><time datetime="${escape(event.date)}">${escape(when(event))}</time></header>
         <div class="public-share-content">
           <dl class="public-event-facts"><div><dt>장소</dt><dd>${escape(event.place)}</dd></div><div><dt>투표 마감</dt><dd>${escape(deadline(event))}</dd></div></dl>${countsBlock(event, escape)}
-          <p class="member-answer">${note}</p>
+          ${note ? `<p class="member-answer">${note}</p>` : ''}
           <a class="share-button ${primary ? 'share-button--primary' : 'share-button--secondary'} member-next-action" ${link('vote', event.id)}>${action}</a>
         </div></article>`;
     };
@@ -326,8 +324,7 @@
       ${next ? nextCard(next) : noNextCard()}
       ${waiting.length ? listCard('member-waiting', `응답할 투표 ${waiting.length}개`, waiting.map(eventRow), '') : ''}
       ${later.length ? listCard('member-events', '이후 일정', later.map(eventRow), '') : ''}
-      ${listCard('member-notices', '공지', pinnedFirst(state.notices).map(noticeRow), '게시된 공지가 없어요.')}
-      <p class="public-form-note">체험 응답은 이 브라우저에만 저장돼요.</p>`, helpers);
+      ${listCard('member-notices', '공지', pinnedFirst(state.notices).map(noticeRow), '게시된 공지가 없어요.')}`, helpers);
   }
 
   window.clubShare = { renderPublic, renderMember, renderShare, linkFor };
