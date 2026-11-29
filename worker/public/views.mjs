@@ -315,7 +315,10 @@ export function memberVoteScreen(event, vote, eligible, voteSaved = false, signe
   const answered = event.counts ? event.counts.early + event.counts.late + event.counts.no : 0;
   // 카카오톡 투표의 머리 (사용자 요청 2026-11-29): a small 참석 투표, the title large, then one line for when and where and
   // one for how many answered and the deadline, all centred. While the form is open the numbers live in its rows.
-  const head = `<p class="vote-when">${esc(dateLabel(event.date))} <span class="nowrap">${esc(event.time)}–${esc(event.endTime)}</span> ·&nbsp;${placeText(event)}</p>
+  // Date and place on lines of their own: together they overflow a phone's line (the grey place bar is 112px) and left
+  // a lone "·" at the end of the first line (점검 2026-11-29).
+  const head = `<p class="vote-when">${esc(dateLabel(event.date))} <span class="nowrap">${esc(event.time)}–${esc(event.endTime)}</span></p>
+    <p class="vote-when">${placeText(event)}</p>
     <p class="vote-meta">${answering ? `${answered}명 참여${event.counts?.waiting ? ` · 대기 ${event.counts.waiting}명` : ''} · ` : ''}마감 ${esc(deadlineLabel(event.deadline))}</p>`;
   const notes = event.notes ? `<p class="public-share-body">${esc(event.notes)}</p>` : '';
   return memberPage(memberCard('vote', event.cancelled ? '취소된 일정' : '참석 투표', event.title, head, notes
