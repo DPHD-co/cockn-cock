@@ -63,20 +63,22 @@ p { line-height: 1.58; }
 :is(button.sidebar-user, summary.sidebar-user):hover, .profile-menu[open] .sidebar-user { background: var(--menu-hover); }
 .operator-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--menu-text-2); background: var(--menu-line); flex: none; }
 .main-shell { margin-left: var(--sidebar-width); }
-.topbar { background: var(--paper); border-bottom: 1px solid var(--line); }
-.topbar-inner { display: flex; align-items: center; gap: var(--space-8); min-height: 56px; }
-.topbar-inner .breadcrumb { flex: 1; }
-.schedule-shell :is(.topbar-inner, .main-content) { max-width: 760px; margin-inline: auto; padding-inline: max(var(--space-16), env(safe-area-inset-left)) max(var(--space-16), env(safe-area-inset-right)); }
-.schedule-shell .main-content { --content-top: var(--space-24); }
-.schedule-shell .topbar-inner :is(.schedule-back, .box-action) { min-height: var(--touch-target); color: var(--neutral-ink); }
-.schedule-shell .topbar-inner .schedule-back { gap: var(--space-4); margin-left: calc(-1 * var(--space-8)); padding-inline: var(--space-8) var(--space-12); font-size: var(--t3); font-weight: 400; }
-.schedule-shell .topbar-inner :is(.schedule-back, .box-action):hover { background: var(--neutral-soft); }
-.schedule-shell .topbar-inner .box-action { width: var(--touch-target); }
-.breadcrumb { display: flex; align-items: center; gap: var(--space-12); min-width: 0; font-size: var(--t3); }
+/* The phone header (사용자 결정 2026-11-29, vw-k.com처럼): the club's mark and name, the menu button, nothing else, on
+   the page's own tone with no line under it. Where you are, 뒤로, 로그인, 새 일정 and the demo's view switch sit on
+   the small line below (.topbar-sub), in the muted 16px of every second line. */
+.topbar { background: var(--paper); }
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 56px; }
+.topbar-brand { display: flex; align-items: center; gap: var(--space-8); min-width: 0; color: var(--ink); text-decoration: none; }
+.topbar-brand .brand-mark { width: 32px; height: 32px; border-radius: 8px; }
 /* The club's name (ROLES.md 2단계: members read it here too) stays on every width; a long one ends in … */
-.breadcrumb-parent { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.breadcrumb-divider { color: var(--muted); }
-.breadcrumb strong { font-weight: 600; white-space: nowrap; }
+.topbar-brand strong { min-width: 0; overflow: hidden; font-family: var(--font-display); font-size: var(--t2); font-weight: 400; letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-sub { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: var(--touch-target); color: var(--muted); font-size: var(--t3); }
+.topbar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-sub .btn-text { min-height: var(--touch-target); color: var(--muted); font-weight: 400; }
+.topbar-sub .schedule-back { gap: var(--space-4); margin-left: calc(-1 * var(--space-8)); padding-inline: var(--space-8) var(--space-12); }
+.topbar-sub .btn-text:hover { background: var(--neutral-soft); color: var(--ink); }
+.schedule-shell :is(.topbar-inner, .topbar-sub, .main-content) { max-width: 760px; margin-inline: auto; padding-inline: max(var(--space-16), env(safe-area-inset-left)) max(var(--space-16), env(safe-area-inset-right)); }
+.schedule-shell .main-content { --content-top: var(--space-24); }
 /* 가상 체험 보기 전환 (app.js viewSwitch): the live club decides the menus from the sign-in instead. On a narrow phone
    the switch and the club's name keep the top bar; the 가상 데이터 체험 label gives way (the pages still say so). */
 .view-switch { display: inline-flex; gap: var(--space-2); }
@@ -84,7 +86,7 @@ p { line-height: 1.58; }
 .sidebar-footer .view-switch { margin: var(--space-8) 0 0 var(--space-8); }
 .sidebar-footer .view-switch .btn-text { color: var(--menu-text-2); }
 .sidebar-footer .view-switch .btn-text:hover { background: var(--menu-hover); }
-@media (max-width: 520px) { .topbar .demo-label { display: none; } }
+@media (max-width: 520px) { .topbar-sub .demo-label { display: none; } }
 .demo-label { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--muted); background: var(--hint); border: 1px solid var(--line); padding: var(--space-8) var(--space-12); border-radius: 99px; font-size: var(--t3); font-weight: 600; white-space: nowrap; }
 .demo-label i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
 .main-content { --content-top: var(--space-32); max-width: 1400px; margin: 0 auto; padding: var(--content-top) var(--space-32) var(--space-48); }
@@ -553,7 +555,8 @@ textarea { min-height: 100px; resize: vertical; }
 
 }
 @media (min-width: 701px) {
-  .main-shell:not(.schedule-shell) > .topbar, .topbar .view-switch, .topbar .demo-label { display: none; }
+  /* From 701px the sidebar carries the mark, the menu and the view switch: only 일정's own line (뒤로, 새 일정) stays. */
+  .main-shell > .topbar, .main-shell:not(.schedule-shell) > .topbar-sub, .topbar-sub .view-switch, .topbar-sub .demo-label { display: none; }
 }
 @media (max-width: 700px) {
   .sidebar { display: none; }
@@ -561,7 +564,8 @@ textarea { min-height: 100px; resize: vertical; }
   .topbar {
     padding-top: env(safe-area-inset-top); position: sticky; top: 0; z-index: 5;
   }
-  .topbar-inner { padding-inline: max(var(--space-16), env(safe-area-inset-left)) max(var(--space-16), env(safe-area-inset-right)); }
+  :is(.topbar-inner, .topbar-sub) { padding-inline: max(var(--space-16), env(safe-area-inset-left)) max(var(--space-16), env(safe-area-inset-right)); }
+  .main-shell:not(.schedule-shell) > .topbar-sub + .main-content { --content-top: var(--space-8); }
   /* A floating dark bar of four icons follows the screen; the full menu opens from the top bar's menu button. */
   .tab-bar {
     position: fixed; z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
@@ -888,3 +892,12 @@ html:is(.menu-locked, :has(.mobile-navigation[open])) { background: var(--ink); 
     to { opacity: 1; transform: scaleY(1); }
   }
 }
+
+/* 면의 위계 (사용자 결정 2026-11-29: "배경과 박스의 위계가 안 보인다, 컬러톤으로 구분하고 심플하게"): the page is grey
+   (--paper), what you read or press sits on white (--surface) with no edge line, and lists are white sheets of rows. */
+.main-content .panel, .main-content .public-share-card { border-color: transparent; }
+.main-content :is(.event-list, .name-list, .att-list, .member-records) { padding-inline: var(--space-16); border-block: 0; border-radius: 15px; background: var(--surface); }
+.main-content .home-flows .event-link { padding-inline: var(--space-16); border-bottom: 0; border-radius: 15px; background: var(--surface); }
+/* The demo's 운영진 · 회원 switch on the small line: words, the current one in ink. */
+.topbar-sub .view-switch .btn { min-height: var(--touch-target); border: 0; background: none; color: var(--muted); font-weight: 400; }
+.topbar-sub .view-switch .btn[aria-current="page"] { color: var(--ink); font-weight: 600; }

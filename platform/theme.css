@@ -49,7 +49,8 @@
   --black: #171717;
   --lime: #d0f988;
   /* Roles: every rule reads these, so the palette above is the only place a colour is written. */
-  --paper: var(--white);
+  /* 면의 위계 (사용자 결정 2026-11-29): a grey page under white surfaces, so boxes read by tone, not by lines. */
+  --paper: var(--gray-100);
   --surface: var(--white);
   --ink: var(--black);
   --muted: var(--gray-600);

@@ -53,7 +53,7 @@ export function shellSkeleton(kind = '', operating = false) {
     <aside class="sidebar"><div class="brand"><img class="brand-mark" width="43" height="43" src="/assets/shuttlecock-icon-96.png" alt="">${bar('sk-brand')}</div>
       <div class="sk-nav">${bars(operating ? 7 : 4, 'sk-nav-item')}</div></aside>
     <div class="main-shell${schedule ? ' schedule-shell' : ''}">
-      <div class="topbar"><div class="topbar-inner">${bar('sk-crumb')}${bar('sk-icon')}</div></div>
+      <div class="topbar"><div class="topbar-inner">${bar('sk-crumb')}${bar('sk-icon')}</div></div><div class="topbar-sub"></div>
       <div class="main-content admin-content">${bodies[kind] ?? ''}</div>
       <div class="tab-bar">${Array.from({ length: 4 }, () => `<span class="tab-bar-link">${bar('sk-icon')}</span>`).join('')}</div>
     </div>
