@@ -105,7 +105,7 @@ assert.equal(joinedVote.hash, oldHash, 'recover the vote from two pasted demo UR
 assert.match(joinedVote.html, /<h1 tabindex="-1">일요 정기 운동<\/h1>/);
 // 회원 보기 in the one shell: the member menus and the way back to the 일정 list (worker/public/views.mjs memberPage).
 assert.match(joinedVote.html, /class="member-back"[^>]*data-route="member-events">일정<\/a>/);
-for (const label of ['홈', '일정', '공지', '내 기록']) assert.match(joinedVote.html, new RegExp(`<span>${label}<\/span>`), `the member menu has ${label}`);
+for (const label of ['홈', '일정', '공지', '회원']) assert.match(joinedVote.html, new RegExp(`<span>${label}<\/span>`), `the member menu has ${label}`);
 assert.doesNotMatch(joinedVote.html, /<span>회원 관리<\/span>/);
 assert.match(openDemo(() => '#home').html, /<h1 class="sr-only">운영 홈<\/h1>/);
 // 성별은 알약 색으로만 보이고, 성별 글자는 읽기 프로그램에만 있다(사용자 결정 2026-11-27).
