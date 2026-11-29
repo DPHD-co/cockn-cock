@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CLUBS } from '../platform/clubs.mjs';
+import { CLUBS, SHARE_IMAGE_VERSION } from '../platform/clubs.mjs';
 
 const origin = new URL(process.argv[2] ?? 'http://127.0.0.1:8787');
 // The UI release this deploy built (scripts/deploy-live.mjs passes worker/site/club-ui/<hash>). Each request can reach an
@@ -131,7 +131,7 @@ for (let round = 1; ; round++) {
 }
 
 for (const [kind, value] of [['vote', process.env.CLUB_VOTE_PATH], ['notice', process.env.CLUB_NOTICE_PATH]]) {
-  const image = new URL(`/assets/kakao-${kind}.png`, origin).href;
+  const image = new URL(`/assets/kakao-${kind}.png?v=${SHARE_IMAGE_VERSION}`, origin).href;
   if (value) {
     const url = new URL(value, origin);
     assert.equal(url.origin, origin.origin);
@@ -143,7 +143,7 @@ for (const [kind, value] of [['vote', process.env.CLUB_VOTE_PATH], ['notice', pr
     assert(page.html.includes(`<meta property="og:image" content="${image}">`));
   }
   // The shared card every other club's links use (worker/index.mjs shareTags) must be there too.
-  for (const href of [image, new URL(`/assets/kakao-${kind}-common.png`, origin).href]) {
+  for (const href of [image, new URL(`/assets/kakao-${kind}-common.png?v=${SHARE_IMAGE_VERSION}`, origin).href]) {
     const png = await get(href);
     assert.equal(png.status, 200, href);
     assert.match(png.headers.get('content-type') ?? '', /^image\/png\b/);

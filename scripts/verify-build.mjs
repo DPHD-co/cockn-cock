@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { PLATFORM_NAME, CLUBS } from '../platform/clubs.mjs';
+import { PLATFORM_NAME, CLUBS, SHARE_IMAGE_VERSION } from '../platform/clubs.mjs';
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const remote = process.argv[2] ? new URL(process.argv[2]) : null;
@@ -164,7 +164,7 @@ for (const [kind, id, title] of [
   assert(head.includes(`href="${base.pathname}share.css"`));
 
   const imagePath = `assets/kakao-${kind}.png`;
-  assert.equal(og.image, new URL(imagePath, base).href);
+  assert.equal(og.image, new URL(`${imagePath}?v=${SHARE_IMAGE_VERSION}`, base).href);
   const png = await read(imagePath);
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.equal(png.readUInt32BE(16), Number(og['image:width']));

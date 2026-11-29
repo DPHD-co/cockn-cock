@@ -1,5 +1,5 @@
 import { renderCatalog } from '../platform/catalog.mjs';
-import { CLUBS, PLATFORM_NAME } from '../platform/clubs.mjs';
+import { CLUBS, PLATFORM_NAME, SHARE_IMAGE_VERSION } from '../platform/clubs.mjs';
 import { handleApi, shareSummary } from './api.mjs';
 import { consolePage } from './console.mjs';
 import { findClub, legacyIndex, scopeEnv, slugPattern } from './scope.mjs';
@@ -34,7 +34,7 @@ function shareTags(url, club, kind, summary) {
   ];
   // 썬콕19 keeps its card with its name; every other club gets the same card with 콕콕콕! in that place, so no link
   // reaches the chat without an image. The 운영 화면 shows this preview from these tags (worker/public/app.mjs).
-  const image = new URL(`/assets/kakao-${kind}${club.slug === 'suncok19' ? '' : '-common'}.png`, url.origin);
+  const image = new URL(`/assets/kakao-${kind}${club.slug === 'suncok19' ? '' : '-common'}.png?v=${SHARE_IMAGE_VERSION}`, url.origin);
   tags.push(
     ['og:image', image.href],
     ['og:image:width', 1200],
