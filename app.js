@@ -90,7 +90,8 @@
     if (page === 'event' && !id) return {page:'events'};
     if (page === 'event' || page === 'public-notice' || page === 'public-vote') return {page, id, tab:['attendance','settlement'].includes(tab) ? tab : 'poll'};
     // #members/:id one member's page, #members/new 회원 추가 (the live memberScreen: a page, not a dialog).
-    if (page === 'members' && id) return {page, id};
+    // #members/:id/edit its 정보 수정 form (the live memberScreen), past the member's page.
+    if (page === 'members' && id) return {page, id, tab: id !== 'new' && tab === 'edit' ? 'edit' : ''};
     if (page === 'member-people' && id) return {page, id};
     // The old 내 기록 address opens the 회원 tab, with my own row first in it.
     if (page === 'member-record') return {page:'member-people'};
@@ -112,6 +113,8 @@
   function arriveSide(before, after) {
     const order = [...pages, ...memberPages].map(([key]) => key);
     const menu = route => ({event:'events', 'public-vote':'member-events', 'public-notice':'member-notices'})[route.page] ?? route.page;
+    // A member's page and its 정보 수정 form trade places like a deeper page (the live goTo swap).
+    if (before.page === 'members' && after.page === 'members' && before.id === after.id && (before.tab ?? '') !== (after.tab ?? '')) return after.tab ? 'next' : 'back';
     if (menu(before) === menu(after) && (before.id ?? '') === (after.id ?? '')) return '';
     const step = order.indexOf(menu(after)) - order.indexOf(menu(before));
     return step > 0 || (!step && after.id) ? 'next' : 'back';
@@ -563,6 +566,10 @@
     const event = state.events.find(item => item.id === id);
     const openTypes = ['event','notice','repeat','vote','attendance','guest','share','actions'];
     if (action === 'open-member') return routeTo(`members/${id || 'new'}`);
+    if (action === 'edit-member-form') {
+      ui.memberEditFrom = id;
+      return routeTo(`members/${id}/edit`);
+    }
     // 회원 관리's chips (the live membersScreen): Staff and 활동 중지 switch; 성별 · 급수 · 나이대 pick from a short menu.
     if (action === 'toggle-member-filter') {
       ui.memberFilter = {...ui.memberFilter, [id]: !ui.memberFilter[id]};
@@ -882,6 +889,7 @@
     }
     let message;
     let target;
+    let stepBack = false;
     if (type === 'event') {
       if (value('deadline') && value('deadline') > value('date')) return fieldError(form,'deadline','투표 마감은 일정 날짜 이전으로 정해 주세요.');
       let event = state.events.find(item => item.id === id);
@@ -945,9 +953,16 @@
       }
       ui.memberQuery = '';
       ui.memberFilter = {...emptyMemberFilter};
-      // Back on the list, focus goes to the saved member's row (the live doSubmit member).
-      ui.focusMember = member.id;
-      target = 'members';
+      if (isNew) {
+        // Back on the list, focus goes to the saved member's row (the live doSubmit member).
+        ui.focusMember = member.id;
+        target = 'members';
+      } else if (ui.memberEditFrom === member.id && location.hash === `#members/${member.id}/edit`) {
+        // 정보 수정 opened from the member's page: the browser steps back to it, so its back button then goes on to
+        // 회원 관리 (the live doSubmit member).
+        ui.memberEditFrom = null;
+        stepBack = true;
+      } else target = `members/${member.id}`;
       message = '저장했어요.';
     } else if (type === 'repeat') {
       Object.assign(state.repeat,{enabled:formData.has('enabled'),weekday:Number(value('weekday')),title:value('title'),time:value('time'),endTime:value('endTime'),
@@ -1019,7 +1034,8 @@
     if (modal.open) modal.close();
     persist(message);
     renderPage();
-    if (target) routeTo(target);
+    if (stepBack) history.back();
+    else if (target) routeTo(target);
   });
 
   modal.addEventListener('click', ev => {

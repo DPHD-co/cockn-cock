@@ -526,6 +526,14 @@ textarea { min-height: 100px; resize: vertical; }
 .form-note { font-size: var(--t3); color: var(--muted); }
 /* 비밀번호 재설정 in 회원 수정 (worker/public/views.mjs memberAccess, screens.js memberDialog): under its own line and
    heading, apart from 회원 저장: one line, three numbered steps and a ※ note, then a secondary button that still asks once more. */
+/* A member's page (views.mjs memberDetailScreen, 사용자 요청 2026-11-29): what the club keeps, a grey label and its value on
+   one line, no box (DESIGN.md 4). The phone number is a link that calls, 44px tall like every control. */
+.member-info { display: grid; gap: var(--space-8); margin: 0; }
+.member-info > div { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: var(--space-12); align-items: baseline; }
+.member-info dt { color: var(--muted); }
+.member-info dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.member-detail-actions { margin-top: var(--space-8); }
+.member-phone { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--court); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .member-access { display: grid; gap: var(--space-12); padding-top: var(--space-16); border-top: 1px solid var(--line); }
 .member-access h3 { font-size: var(--t3); }
 .member-access p { word-break: keep-all; }

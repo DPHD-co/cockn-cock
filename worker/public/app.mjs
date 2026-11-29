@@ -3,7 +3,7 @@ import {
   accountActions, adminHome, adminMenu, adminShell, appSections, attendanceForm, attendanceRow, attendanceCount, brand, button,
   countEvent, deadlinePassed, esc, eventDefaults, eventForm, eventMenu, eventScreen, homeFlows, homeNow, noticeMenu,
   icon, loader, loadingPage, menuIcon, messagePage,
-  guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberFilterMenu, memberNoticesScreen, memberRowMenu, memberScreen, emptyMemberFilter, resetBirthdayForm, memberRecordScreen, membersScreen, peopleScreen, personScreen,
+  guestForm, homeScreen, loginForm, loginTitle, memberEventsScreen, memberFilterMenu, memberNoticesScreen, memberRowMenu, memberDetailScreen, memberScreen, emptyMemberFilter, resetBirthdayForm, memberRecordScreen, membersScreen, peopleScreen, personScreen,
   memberVoteScreen, noticeForm, noticeScreen, noticesScreen, operating, overrideForm, pinForm, progressScreen, reportText,
   rulesScreen, sharePreview, today, voteRoster, voteShareAction, voteSummary,
 } from './views.mjs';
@@ -76,6 +76,8 @@ const state = {
   roster: null,
   person: null,
   memberDetail: null,
+  // #members/:id/edit: the member's 정보 수정 form, past their page (memberDetailScreen).
+  memberEdit: false,
   selectedNotice: null,
   eventTab: null,
   calendarMonth: null,
@@ -187,13 +189,15 @@ function readHash() {
   if (section === 'record' && appSections(state.user).some(([name]) => name === 'people')) return { section: 'people', itemId: state.user?.id ?? 'me', tab: null };
   if (!appSections(state.user).some(([name]) => name === section)) return { section: 'home', itemId: null, tab: null };
   const item = (section === 'event' || section === 'notices' || section === 'members' || section === 'people') && itemId ? itemId : null;
+  if (section === 'members') return { section, itemId: item, tab: item && item !== 'new' && tab === 'edit' ? 'edit' : null };
   return { section, itemId: item, tab: section === 'event' && item && operating(state.user) && sessionTabNames.includes(tab) ? tab : null };
 }
 
 function applyHash() {
   const { section, itemId, tab } = readHash();
   state.section = section;
-  state.eventTab = tab;
+  state.eventTab = section === 'event' ? tab : null;
+  state.memberEdit = section === 'members' && tab === 'edit';
   // #event is the 일정 list, #event/:id one event (FLOW.md 5); #notices/:id one notice.
   if (section === 'event') state.selectedEvent = itemId;
   if (section === 'notices') state.selectedNotice = itemId;
@@ -206,9 +210,10 @@ function applyHash() {
 function writeHash({ replace = false } = {}) {
   const hash = state.section === 'event' && state.selectedEvent ? `#event/${id(state.selectedEvent)}${state.eventTab ? `/${state.eventTab}` : ''}`
     : state.section === 'notices' && state.selectedNotice ? `#notices/${id(state.selectedNotice)}`
-    : state.section === 'members' && state.selectedMember ? `#members/${id(state.selectedMember)}`
+    : state.section === 'members' && state.selectedMember ? `#members/${id(state.selectedMember)}${state.memberEdit ? '/edit' : ''}`
     : state.section === 'people' && state.selectedPerson ? `#people/${id(state.selectedPerson)}` : `#${state.section}`;
-  if (location.hash !== hash) history[replace ? 'replaceState' : 'pushState'](null, '', hash);
+  // The entry of a member's 정보 수정 form remembers whose it is: 저장 steps back to the page it was opened from.
+  if (location.hash !== hash) history[replace ? 'replaceState' : 'pushState']({ memberEdit: state.memberEdit ? state.selectedMember : null }, '', hash);
 }
 
 function noteLostEvent() {
@@ -407,7 +412,9 @@ function sectionScreen(voteSaved) {
   }
   if (section === 'home') return adminHome(state.admin, state.upcoming, state.last, state.listing);
   if (section === 'members' && state.selectedMember) {
-    return memberScreen(state.memberDetail, state.admin.organizers.find(person => person.id === state.selectedMember), state.user.id);
+    const organizer = state.admin.organizers.find(person => person.id === state.selectedMember);
+    return state.memberDetail && !state.memberEdit ? memberDetailScreen(state.memberDetail, organizer, state.user.id)
+      : memberScreen(state.memberDetail, organizer, state.user.id);
   }
   if (section === 'members') return membersScreen(state.admin.members, state.admin.organizers, state.user.id, state.memberFilter);
   if (section === 'notices') return noticesScreen(state.admin.notices);
@@ -451,7 +458,7 @@ function clearProtectedView() {
   navigationVersion++;
   busy = false;
   Object.assign(state, {
-    user: null, section: 'home', selectedEvent: null, selectedMember: null, memberDetail: null, selectedPerson: null, roster: null, person: null, selectedNotice: null, eventTab: null, admin: null, upcoming: null, last: null, listing: { events: [], notices: [] },
+    user: null, section: 'home', selectedEvent: null, selectedMember: null, memberDetail: null, memberEdit: false, selectedPerson: null, roster: null, person: null, selectedNotice: null, eventTab: null, admin: null, upcoming: null, last: null, listing: { events: [], notices: [] },
     detail: null, event: null, notice: null, vote: null, eligible: false, progress: [], progressGender: 'all', memberFilter: { ...emptyMemberFilter }, calendarMonth: null, calendarDate: '', memberCalendar: null,
   });
   eventSnapshot = null;
@@ -780,10 +787,11 @@ function submitCompleteCode(input) {
 
 // Moves to a section, event, notice or tab. Only a new section, event or notice is fetched; a tab change redraws what is
 // already here. list: the 일정 list (#event) rather than an event; noticeId: one notice (#notices/:id), null for the list.
-async function goTo(section, { eventId = null, noticeId = null, memberId = null, personId = null, tab = null, push = true, list = false } = {}) {
+async function goTo(section, { eventId = null, noticeId = null, memberId = null, personId = null, tab = null, push = true, list = false, refresh = false } = {}) {
   const previous = { section: state.section, selectedEvent: state.selectedEvent, selectedNotice: state.selectedNotice, selectedMember: state.selectedMember, selectedPerson: state.selectedPerson, eventTab: state.eventTab,
-    calendarMonth: state.calendarMonth, calendarDate: state.calendarDate };
-  const reload = section !== previous.section
+    memberEdit: state.memberEdit, calendarMonth: state.calendarMonth, calendarDate: state.calendarDate };
+  // refresh: the same member's page again after 저장, with what the server kept.
+  const reload = refresh || section !== previous.section
     || (section === 'event' && (list ? previous.selectedEvent !== null : eventId !== null && eventId !== previous.selectedEvent))
     || (section === 'notices' && noticeId !== previous.selectedNotice)
     || (section === 'members' && memberId !== previous.selectedMember)
@@ -791,7 +799,10 @@ async function goTo(section, { eventId = null, noticeId = null, memberId = null,
   // A later menu (or deeper: an event, a notice) comes in from the right, an earlier one (or back to a list) from the left.
   const order = appSections(state.user).map(([name]) => name);
   const step = order.indexOf(section) - order.indexOf(previous.section);
-  const arrive = step > 0 || (!step && !list && (eventId || noticeId || memberId || personId)) ? 'next' : 'back';
+  const memberEdit = section === 'members' && tab === 'edit' && Boolean(memberId) && memberId !== 'new';
+  // A member's page and its 정보 수정 form trade places like a deeper page: in from the right, back from the left.
+  const swap = section === 'members' && !reload && memberEdit !== previous.memberEdit;
+  const arrive = (swap ? memberEdit : step > 0 || (!step && !list && !refresh && (eventId || noticeId || memberId || personId))) ? 'next' : 'back';
   if (section !== previous.section) Object.assign(state, { calendarMonth: null, calendarDate: '' });
   state.section = section;
   state.eventTab = section === 'event' ? tab : null;
@@ -801,6 +812,7 @@ async function goTo(section, { eventId = null, noticeId = null, memberId = null,
   if (list) state.selectedEvent = null;
   if (section === 'notices') state.selectedNotice = noticeId;
   if (section === 'members') state.selectedMember = memberId;
+  state.memberEdit = memberEdit;
   if (section === 'people') state.selectedPerson = personId;
   if (reload) {
     try {
@@ -811,10 +823,10 @@ async function goTo(section, { eventId = null, noticeId = null, memberId = null,
       throw error;
     }
   }
-  render(reload ? { motion: 'section', arrive } : {});
+  render(reload || swap ? { motion: 'section', arrive } : {});
   writeHash({ replace: !push });
   noteLostEvent();
-  if (!reload) {
+  if (!reload && !swap) {
     main.querySelector('.tabs [aria-current]')?.focus({ preventScroll: true });
     return;
   }
@@ -1171,6 +1183,10 @@ async function doAction(action, itemId, tab) {
       }
       await goTo('members', { memberId: itemId });
       break;
+    // 수정 on a member's page: the 정보 수정 form (#members/:id/edit).
+    case 'edit-member-form':
+      await goTo('members', { memberId: itemId, tab: 'edit' });
+      break;
     // 비밀번호 재설정 (사용자 결정 2026-11-29): back to the member's stored birthday; without one, the digits are asked here
     // once (and kept). Every sign-in ends; votes and attendance stay.
     // 회원 삭제: asked once more, with what goes with it and the way to keep it (활동 중지).
@@ -1401,10 +1417,17 @@ async function doSubmit(kind, itemId, data, form) {
         const updated = { ...profile, birthday: read(data, 'birthday'), active: read(data, 'active') === 'true' };
         const changes = Object.fromEntries(Object.entries(updated).filter(([key, value]) => value !== original[key]));
         if (Object.keys(changes).length) await request(`/api/admin/members/${id(itemId)}`, 'PATCH', changes);
-        // Saved (or nothing changed): back to the 회원 명단 with focus on that member's row.
-        await goTo('members');
-        showMessage(Object.keys(changes).length ? '저장했어요.' : '바뀐 내용이 없어요.');
-        main.querySelector(`[data-action="edit-member"][data-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
+        // Saved (or nothing changed): back to the member's page with what the server kept. When the form was opened from
+        // that page, the browser steps back to it (followAddress), so its back button goes on to 회원 관리, not to the form
+        // or to the page twice.
+        const saved = Object.keys(changes).length ? '저장했어요.' : '바뀐 내용이 없어요.';
+        if (history.state?.memberEdit === itemId) {
+          await loadMember();
+          history.back();
+        } else {
+          await goTo('members', { memberId: itemId, refresh: true, push: false });
+        }
+        showMessage(saved);
       } else {
         // 역할 운영진: the new member gets the 운영 권한 right away (the same switch as 운영 권한 켜기).
         const { member } = await request('/api/admin/members', 'POST', { ...profile, birthday: read(data, 'birthday') });
@@ -1810,7 +1833,7 @@ function followAddress() {
   if (loginPending) return;
   const { section, itemId, tab } = readHash();
   if (state.section === section && (section !== 'event' || (state.selectedEvent === itemId && state.eventTab === tab))
-    && (section !== 'notices' || state.selectedNotice === itemId) && (section !== 'members' || state.selectedMember === itemId)
+    && (section !== 'notices' || state.selectedNotice === itemId) && (section !== 'members' || (state.selectedMember === itemId && state.memberEdit === (tab === 'edit')))
     && (section !== 'people' || state.selectedPerson === itemId)) return;
   navigationVersion++;
   busy = false;

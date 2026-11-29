@@ -1306,7 +1306,7 @@ function memberForm(member = null, me = null) {
   // The six birthday digits: the first login number, and what 비밀번호 재설정 goes back to (사용자 결정 2026-11-29). Kept and
   // shown to organisers; required for a new member, may be blank for one registered before they were kept.
   const birthday = field('생년월일 6자리', 'birthday', member ? member.birthday ?? '' : '', {
-      wide: true, attrs: `inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"${member ? '' : ' required'}`,
+      wide: true, attrs: `inputmode="numeric" pattern="[0-9]{6}([0-9]{2})?" maxlength="8" autocomplete="off"${member ? '' : ' required'}`,
   });
   return form('member', `<div class="form-grid">${field('이름', 'name', member?.name, { wide: true, attrs: 'maxlength="60" required' })}
     ${birthday}
@@ -1315,17 +1315,17 @@ function memberForm(member = null, me = null) {
     ${select('급수', 'grade', gradeChoices(), member?.grade ?? '')}
     ${field('소속', 'affiliation', member?.affiliation ?? '', { attrs: 'maxlength="40" autocomplete="off"' })}
     ${member ? select('상태', 'active', [['true', '활동 중'], ['false', '활동 중지']], String(member.active)) : select('역할', 'role', [['member', '회원'], ['organizer', '운영진']], 'member')}
-    ${textarea('메모 (운영진만 볼 수 있어요)', 'memo', member?.memo, 'rows="3" maxlength="500"')}</div>`, '저장', member?.id, '', passwordAction(member, me));
+    ${textarea('메모 (운영진만 볼 수 있어요)', 'memo', member?.memo, 'rows="3" maxlength="500"')}</div>`, '저장', member?.id);
 }
 
 // 비밀번호 재설정 for a member without stored birthday digits: asked once in the confirm, kept from then on.
 export function resetBirthdayForm(memberId) {
   return form('reset-member', `<div class="form-grid">${field('생년월일 6자리', 'birthday', '', {
-    wide: true, attrs: 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required',
+    wide: true, attrs: 'inputmode="numeric" pattern="[0-9]{6}([0-9]{2})?" maxlength="8" autocomplete="off" required',
   })}</div>`, '초기화', memberId);
 }
 
-// Beside 저장, in the same row (사용자 지적 2026-11-29: no section or explanation of its own): 비밀번호 재설정 for someone else
+// Beside 수정 on the member's page (사용자 지적 2026-11-29: no section or explanation of its own): 비밀번호 재설정 for someone else
 // (the confirm says what it does, app.mjs reset-member), 비밀번호 변경 on my own page (번호 바꾸기, the 'pin' dialog). A reset
 // of one's own number is refused here and by the server (api.mjs: it locked the only organiser out on 2026-11-29).
 function passwordAction(member, me) {
@@ -1334,13 +1334,35 @@ function passwordAction(member, me) {
   return button('비밀번호 초기화', 'reset-member', { id: member.id, css: 'secondary', disabled: !member.active, label: `${member.name} 비밀번호 초기화` });
 }
 
-// A member's own page (#members/:id) or 회원 추가 (#members/new): back to 회원 관리, the form with 저장 and the password
-// button, then 운영 권한 (사용자 결정 2026-11-29: a page, not a dialog).
+// 회원 추가 (#members/new) or 정보 수정 (#members/:id/edit): the form alone with 저장. 수정 goes back to the member's page,
+// 추가 to 회원 관리 (사용자 결정 2026-11-29: a page, not a dialog).
 export function memberScreen(member, organizer, me) {
-  const title = member ? member.name : '회원 추가';
+  const back = member ? `<a class="member-back" href="#members/${esc(member.id)}">${esc(member.name)}</a>` : '<a class="member-back" href="#members">회원 관리</a>';
+  return `<div class="plain-page member-page-detail">${back}
+    <h1 tabindex="-1" class="member-page-title">${member ? '정보 수정' : '회원 추가'}</h1>
+    ${memberForm(member, me)}</div>`;
+}
+
+// A member's page (#members/:id). Tapping a member opens what the club keeps in order first, the form only after 수정
+// (사용자 요청 2026-11-29: not straight into the inputs). The name with my dot or the Staff pill, 급수 · 나이 · 소속 ·
+// 활동 중지 under it as on the 회원 탭's page (personScreen), then 전화번호 (a tap calls), 생년월일, 성별, 메모, with
+// nothing for what is not kept; 수정 and the password button; 운영 권한 and 회원 삭제 last.
+export function memberDetailScreen(member, organizer, me) {
+  const self = member.id === me;
+  const facts = [...memberFacts(member, Number(today().slice(0, 4))), member.affiliation ?? '', member.active ? '' : '활동 중지'].filter(Boolean);
+  const birthday = /^\d{6}$/.test(member.birthday ?? '')
+    ? `${member.birthYear ?? `'${member.birthday.slice(0, 2)}`}년 ${Number(member.birthday.slice(2, 4))}월 ${Number(member.birthday.slice(4, 6))}일` : '';
+  const gender = genderChoices().find(([value]) => value === member.gender)?.[1] ?? (member.gender === 'other' ? '기타' : '');
+  const info = [
+    ['전화번호', member.phone ? `<a class="member-phone" href="tel:${esc(member.phone.replace(/[^\d+]/g, ''))}">${esc(member.phone)}</a>` : ''],
+    ['생년월일', esc(birthday)], ['성별', gender], ['메모', esc(member.memo ?? '')],
+  ].filter(([, value]) => value);
   return `<div class="plain-page member-page-detail"><a class="member-back" href="#members">회원 관리</a>
-    <h1 tabindex="-1" class="member-page-title">${esc(title)}</h1>
-    ${memberForm(member, me)}${member ? organizerAccess(member, organizer, me) + memberDelete(member, organizer, me) : ''}</div>`;
+    <h1 tabindex="-1" class="member-page-title"><span class="name-row">${self ? '<span class="me-dot"><span class="sr-only">나, </span></span>' : ''}${esc(member.name)}${organizer ? '<span class="role-pill" lang="en">Staff</span>' : ''}</span></h1>
+    ${facts.length ? `<p class="member-person-facts">${esc(facts.join(' · '))}</p>` : ''}
+    ${info.length ? `<dl class="member-info">${info.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>` : ''}
+    <div class="form-actions member-detail-actions">${button('수정', 'edit-member-form', { id: member.id, label: `${member.name} 정보 수정` })}${passwordAction(member, me)}</div>
+    ${organizerAccess(member, organizer, me)}${memberDelete(member, organizer, me)}</div>`;
 }
 
 // 회원 삭제 (사용자 요청 2026-11-29), apart from 활동 중지: last on the page, quiet, asked again before anything goes
