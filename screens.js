@@ -5,7 +5,7 @@
 
   function makeView(helpers) {
     const { escape: e, icon, dateLabel, today, counts, attendanceCounts, stats, deadlinePassed, settlement, qualification,
-      flowEvents, flowFacts, finishedEvents, pinMark, kindPrefix, kindLabels, defaultTab, calendar, calendarOpen, calendarToggle, selectedCalendarDate, eventDone } = helpers;
+      flowEvents, flowFacts, finishedEvents, pinMark, kindPrefix, kindLabels, defaultTab, calendar, selectedCalendarDate, eventDone } = helpers;
     const { genderChoices, gradeChoices, memberFacts, memberNameTag } = window.clubMemberLabel;
 
     function action(text, name, id, options = {}) {
@@ -65,30 +65,32 @@
       return `<li data-date="${e(event.date)}"><a class="event-link" href="#${path}" data-route="${path}"><span><strong>${title}</strong><small>${detail}</small></span>${icon('chevron-right', 18)}</a></li>`;
     }
 
-    // 일정 (the live eventList): a count line with the calendar toggle and 새 일정, the month's calendar, every
-    // unfinished event in the 운영 홈 order as rows on the page, then the finished ones folded under 끝난 일정.
-    function eventList(state) {
-      const flows = flowEvents();
-      const selected = selectedCalendarDate();
-      const flowRow = event => {
+    // One row of the 일정 list or of a date in the 달력 dialog (the live eventRow).
+    function eventRow(event) {
+      if (!finishedEvents().includes(event)) {
         const { title, detail } = flowFacts(event);
         return eventLink(event, title, detail);
-      };
-      const pastRow = event => eventLink(event, e(event.title), e(`${kindPrefix(event)}${dateLabel(event.date)} ${event.time} · ${event.cancelled ? '취소' : '마무리 완료'}`));
-      const rows = flows.filter(event => event.date !== selected).map(flowRow);
+      }
+      return eventLink(event, e(event.title), e(`${kindPrefix(event)}${dateLabel(event.date)} ${event.time} · ${event.cancelled ? '취소' : '마무리 완료'}`));
+    }
+
+    // 일정 (the live eventList): 계획된 일정 n개 with the 달력 button, every unfinished event in the 운영 홈 order as rows,
+    // then the finished ones folded under 끝난 일정.
+    function eventList(state) {
+      const flows = flowEvents();
       const past = finishedEvents();
-      const pastRows = past.filter(event => event.date !== selected).map(pastRow);
-      const dayRows = selected ? state.events.filter(event => event.date === selected).sort((a, b) => a.time.localeCompare(b.time))
-        .map(event => past.includes(event) ? pastRow(event) : flowRow(event)) : [];
-      // 일정 추가 only from today on (the live eventList).
+      return `<h1 class="sr-only">일정</h1>
+        <div class="calendar-other-dates"><header class="list-tools"><h2 id="calendar-list-title">계획된 일정 ${flows.length}개</h2>${window.clubCalendar.calendarButton(icon)}</header>
+        ${flows.length ? `<ul class="event-list">${flows.map(eventRow).join('')}</ul>` : '<p class="muted home-empty">진행 중인 일정이 없어요. 새 일정을 만들어 투표를 시작하세요.</p>'}
+        ${past.length ? `<details class="event-past"><summary>끝난 일정 ${past.length}개${icon('chevron-right', 16)}</summary><ul class="event-list">${past.map(eventRow).join('')}</ul></details>` : ''}</div>`;
+    }
+
+    // The 달력 dialog's body (the live calendarScreen): the month and the chosen date's rows, 일정 추가 from today on.
+    function calendarBody(state) {
+      const selected = selectedCalendarDate();
+      const day = state.events.filter(event => event.date === selected).sort((a, b) => a.time.localeCompare(b.time));
       const add = selected && selected >= today ? action(`${icon('plus', 16)} 일정 추가`, 'new-event', selected, {tone:'text btn-small'}) : '';
-      const dayDone = state.events.filter(event => event.date === selected).every(eventDone);
-      return `<header class="list-tools"><h1 class="sr-only">일정</h1><p>진행 중 ${flows.length}개</p>
-          ${calendarToggle()}</header>`
-        + window.clubCalendar.calendarPanel(calendarOpen() ? calendar(state.events)
-          + window.clubCalendar.calendarDayPanel(selected, dayRows, {action:add, done:dayDone}) : '')
-        + `<div class="calendar-other-dates">${rows.length ? `<header class="list-tools"><h2 id="calendar-list-title">계획된 일정</h2></header><ul class="event-list">${rows.join('')}</ul>` : selected ? '' : '<p class="muted home-empty">진행 중인 일정이 없어요. 새 일정을 만들어 투표를 시작하세요.</p>'}
-        ${pastRows.length ? `<details class="event-past"><summary>끝난 일정 ${pastRows.length}개${icon('chevron-right', 16)}</summary><ul class="event-list">${pastRows.join('')}</ul></details>` : ''}</div>`;
+      return calendar(state.events) + window.clubCalendar.calendarDayPanel(selected, day.map(eventRow), {action:add, done:day.every(eventDone)});
     }
 
     function eventDetail(route, state) {
@@ -593,11 +595,13 @@
       return confirm(dialog.kind === 'notice' ? '공지 메뉴' : '일정 메뉴', `<div class="menu-actions action-menu">${buttons.join('')}</div>`, '');
     }
 
-    return {eventList, eventDetail, notices, members, memberDetail, memberPage, deleteDialog, statistics, repeat, eventDialog, noticeDialog, repeatDialog, voteDialog, attendanceDialog, guestDialog, pinDialog, cancelDialog,
+    return {eventList, calendarBody, eventDetail, notices, members, memberDetail, memberPage, deleteDialog, statistics, repeat, eventDialog, noticeDialog, repeatDialog, voteDialog, attendanceDialog, guestDialog, pinDialog, cancelDialog,
       resetDialog, actionsDialog};
   }
 
   window.clubScreens = {
+    // The 달력 dialog for the 운영 일정 (app.js showCalendar).
+    calendarBody(state, helpers) { return makeView(helpers).calendarBody(state); },
     // The members' 회원 탭 (share.js renderMember): the same list as 회원 관리, read only.
     peopleScreen(state, ui, helpers, people) {
       return `<div class="plain-page">${makeView(helpers).members(state, ui, people)}</div>`;

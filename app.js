@@ -10,9 +10,7 @@
   const toast = document.querySelector('#toast');
   const state = model.load();
   const emptyMemberFilter = {staff:false, inactive:false, gender:'', grade:'', age:'', affiliation:''};
-  const ui = {memberQuery:'', memberFilter:{...emptyMemberFilter}, statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarOpen:true, calendarDate:''};
-  // 계획된 일정 rows mark their date in the calendar while pointed at (calendar.mjs calendarHints).
-  window.clubCalendar.calendarHints(document);
+  const ui = {memberQuery:'', memberFilter:{...emptyMemberFilter}, statsMonth:today.slice(0, 7), statsGender:'all', publicReceipts:{}, calendarDate:''};
   // The live menu names (ROLES.md 3단계: worker/public/views.mjs organizerSections) where the demo has the same screen;
   // 반복 설정 is the demo's own (the live club has 모임 규칙 instead).
   const pages = [
@@ -73,7 +71,7 @@
   const pinLimit = 3;
   const kindLabels = {regular:'정기', flash:'번개', match:'대회', social:'모임'};
   const helpers = {escape, icon, dateLabel, addDays, today, counts, attendanceCounts, stats, avatar, deadlinePassed, settlement, qualification, brandAsset,
-    flowEvents, flowFacts, finishedEvents, pinMark, kindPrefix, kindLabels, defaultTab, pinLimit, flowNow, calendar, calendarOpen, calendarToggle, selectedCalendarDate, eventDone, onlyUnmarked, justChecked};
+    flowEvents, flowFacts, finishedEvents, pinMark, kindPrefix, kindLabels, defaultTab, pinLimit, flowNow, calendar, selectedCalendarDate, eventDone, onlyUnmarked, justChecked};
   let currentRoute = {page:'home'};
   let dialogTrigger;
   let toastTimer;
@@ -342,21 +340,27 @@
   function selectedCalendarDate() { return ui.calendarDate; }
   // An event that is over for the calendar (the live calendarEvents done): ended, or 마무리 확정, or cancelled.
   function eventDone(event) { return `${event.date}T${event.endTime}` <= flowNow.minute || flow.finished(flowEvent(event), flowNow); }
-  function showCalendar(month, selected) {
-    const shown = app.querySelector('.calendar').dataset.month;
-    const pastWasOpen = app.querySelector('.calendar-other-dates > details')?.open;
+  // The 달력 dialog (the live showCalendar): the month and the chosen date's rows; a month arrow or a date redraws its body.
+  function showCalendar(month, selected, trigger) {
+    const open = modal.open && modal.classList.contains('calendar-dialog');
+    const shown = open ? modal.querySelector('.calendar')?.dataset.month : null;
     Object.assign(ui, {calendarMonth:month, calendarDate:selected});
-    renderPage();
-    const past = app.querySelector('.calendar-other-dates > details');
-    if (past && pastWasOpen) past.open = true;
-    if (month !== shown) app.querySelector('.calendar-days').dataset.slide = month > shown ? 'next' : 'back';
+    const body = memberView(currentRoute) ? window.clubShare.calendarBody(state, {...helpers, publicReceipts:ui.publicReceipts, ui})
+      : window.clubScreens.calendarBody(state, helpers);
+    if (open) {
+      modal.querySelector('.dialog-body').innerHTML = body;
+      if (shown && month !== shown) modal.querySelector('.calendar-days').dataset.slide = month > shown ? 'next' : 'back';
+      return;
+    }
+    modal.innerHTML = `<header class="dialog-head"><h2 id="dialog-title">달력</h2><button class="icon-btn" type="button" data-action="close-dialog" aria-label="닫기">${icon('x')}</button></header>
+      <div class="dialog-body">${body}</div>`;
+    modal.classList.add('calendar-dialog');
+    dialogTrigger = trigger;
+    showModal();
   }
-  // 달력으로 보기 / 달력 접기 (the live calendarToggle): the month grid starts open and can be folded.
-  function calendarOpen() { return Boolean(ui.calendarOpen); }
   // 당일 출석 (screens.js attendance): 미확인만 보기, and the member just checked, whose check is drawn once.
   function onlyUnmarked() { return Boolean(ui.onlyUnmarked); }
   function justChecked() { return ui.justChecked; }
-  function calendarToggle() { return window.clubCalendar.calendarToggle(calendarOpen(), icon); }
   function pollIsOpen(event) {
     return event.pollOpen && !event.finalized && !event.cancelled && !deadlinePassed(event);
   }
@@ -462,6 +466,7 @@
   }
   function openDialog(type,id,trigger,kind,onDate) {
     const data = {type,id,kind,onDate,ui};
+    modal.classList.remove('calendar-dialog');
     modal.innerHTML = type === 'share'
       ? window.clubShare.renderShare(data,state,helpers)
       : window.clubScreens.renderDialog(data,state,helpers);
@@ -613,28 +618,17 @@
       openDialog(action.slice(5),id,trigger,kind);
       return;
     }
-    if (action === 'new-event') return openDialog('event', '', trigger, '', id);
-    // 일정 달력 (the live doAction): the asked month slides in from its side; a date opens its rows below.
+    // From the 달력 dialog's 일정 추가 the 달력 button stays the opener, so closing returns there (the live dialogOpener).
+    if (action === 'new-event') return openDialog('event', '', modal.contains(control) ? dialogTrigger : trigger, '', id);
+    // 달력 (the live doAction): this month in a dialog; in it the asked month slides in from its side and a date shows
+    // its rows under the month.
+    if (action === 'calendar-open') return showCalendar(today.slice(0, 7), '', control);
     if (action === 'calendar-month') {
-      const shown = app.querySelector('.calendar')?.dataset.month;
+      const shown = modal.querySelector('.calendar')?.dataset.month;
       const month = shown && window.clubCalendar.calendarTarget(shown, id);
       if (!month || month === shown) return;
       showCalendar(month, '');
-      app.querySelector(`.calendar [data-action="calendar-month"][data-id="${id}"]`)?.focus({preventScroll:true});
-      return;
-    }
-    if (action === 'calendar-toggle') {
-      const panel = app.querySelector('#calendar-panel');
-      const { animateCalendarFold, redrawCalendar } = window.clubCalendar;
-      if (panel.hasAttribute('data-folding')) return;
-      control.focus({ preventScroll: true });
-      const opening = !ui.calendarOpen;
-      if (!opening) await animateCalendarFold(panel, false);
-      if (!panel.isConnected) return;
-      ui.calendarOpen = opening;
-      ui.calendarDate = '';
-      redrawCalendar(app, renderPage);
-      if (opening) await animateCalendarFold(app.querySelector('#calendar-panel'), true);
+      modal.querySelector(`.calendar [data-action="calendar-month"][data-id="${id}"]`)?.focus({preventScroll:true});
       return;
     }
     // 미확인만 보기 (the live att-filter): hides the checked rows in place, no redraw.
@@ -646,7 +640,7 @@
     }
     if (action === 'calendar-day') {
       showCalendar(id.slice(0, 7), id === ui.calendarDate ? '' : id);
-      app.querySelector(`.calendar-date[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+      modal.querySelector(`.calendar-date[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
       return;
     }
     if (action === 'close-dialog') modal.close();
@@ -1062,6 +1056,7 @@
   });
   // Focus goes back to what opened the dialog; when a save from a 더보기 menu redrew the page, to the same 더보기.
   modal.addEventListener('close', () => {
+    modal.classList.remove('calendar-dialog');
     // A save redraws the page: the opener's twin (same action and id, like the 연필 of the row just saved) takes the focus,
     // as the live matchingControl does.
     // data-kind names which row of the event it was (a guest, a member), so the twin is that row and not the first one.
