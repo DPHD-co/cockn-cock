@@ -76,7 +76,7 @@ Record    = memberRecord(...)와 같은 모양. 남의 것이면 periods의 각 
 - **`attended`**: 이번 반기 출석 수. `attendedMarks`(마무리 확정·세는 일정 종류)와 같은 조건 + 반기 범위.
 - **`periods`·`rewarded`·`eligible`**: 운영진 반기 집계 `progress()`를 그대로 재사용한다(같은 숫자가 두 화면에 나와야 함).
 - 목록 쿼리: `progress()`(규칙 1 + batch 1) + 회원·출석 batch 1. 회원 수가 늘어도 쿼리 수는 그대로다.
-- `SELECT`는 **칸을 이름으로 고른다**(`m.id, m.name, m.gender, m.grade, m.birth_year, m.organizer`). `memo`, `credential_salt`, `credential_hash`, `credential_version`, `must_change` 같은 칸은 쿼리에 아예 쓰지 않는다(생년월일·PIN은 이 credential 칸에만 해시로 있다). `SELECT *` 금지.
+- `SELECT`는 **칸을 이름으로 고른다**(`m.id, m.name, m.gender, m.grade, m.birth_year, m.organizer`). `memo`, `birthday`(#132에서 생긴 생년월일 6자리, 비밀번호 재설정용), `credential_salt`, `credential_hash`, `credential_version`, `must_change` 같은 칸은 쿼리에 아예 쓰지 않는다. 테스트가 응답에 메모 글과 생년월일 숫자가 없음을 확인한다. `SELECT *` 금지.
 - 경로 등록: `/api/roster`는 `/api/public` 아래가 아니라 로그인이 필요한 경로이므로 `readBody` 다음, `requireUser` 검사와 함께 둔다(지금 `memberVote`와 같은 자리).
 
 ### 5.2 화면 (`worker/public/views.mjs`, `app.mjs`)
