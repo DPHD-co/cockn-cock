@@ -209,7 +209,7 @@
         // The live settlementPanel: the numbers read as one line, as 참석 투표; the form on the page with no box.
         return `<section id="settlement" class="settle-box" aria-labelledby="settlement-title"><h2 id="settlement-title" class="sr-only">모임 마무리</h2>
           <p class="vote-total">실제 참여 ${report.total}명</p>
-          <p class="muted">회원 ${report.members}명 · 게스트 도착 ${report.arrivals}명${report.recorded ? ` · 콕 이월 ${report.closingShuttles}개 · 코트 찬조금 ${report.courtDonation.toLocaleString('ko-KR')}원` : ''}${event.finalized ? ' · 마무리 확정' : ''}</p>
+          <p class="muted">회원 ${report.members}명 · 게스트 ${report.arrivals}명${report.recorded ? ` · 콕 이월 ${report.closingShuttles}개 · 코트 찬조금 ${report.courtDonation.toLocaleString('ko-KR')}원` : ''}${event.finalized ? ' · 마무리 확정' : ''}</p>
           ${paid ? `<p class="form-note">${paid}</p>` : ''}
           <div class="now-actions">${action('마무리 글 복사', 'copy-settlement', event.id, {tone: ready ? 'primary' : 'secondary', symbol: 'clipboard', extra: ready ? '' : 'disabled'})}</div>
           ${note ? `<p class="form-note">${note}</p>` : ''}
