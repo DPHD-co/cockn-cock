@@ -214,12 +214,28 @@ function voteLabel(slot, event) {
   return '미응답';
 }
 
-// 선발, 후발, 불참 for members and for the organisers' 회원 응답 변경 alike (사용자 결정 2026-11-27).
-function choiceFields(event, vote, lunchLabel, slots = ['early', 'late', 'no']) {
-  const choices = slots.map(slot => `<label class="public-choice">
-    <input type="radio" name="slot" value="${slot}"${vote?.slot === slot ? ' checked' : ''} required><span>${esc(voteLabel(slot, event))}</span></label>`);
-  return `<fieldset class="public-choices"><legend>참석</legend><div class="public-choice-row${slots.length === 3 ? ' public-choice-slots' : ''}">${choices.join('')}</div></fieldset>
-    <label class="public-lunch"><input type="checkbox" name="lunch"${vote?.lunch ? ' checked' : ''}> ${lunchLabel}</label>`;
+// 선발, 후발, 불참 for members and for the organisers' 회원 응답 변경 alike (사용자 결정 2026-11-27). Each answer is one
+// full-width row with a round mark at the left, as in the 카카오톡 투표 화면 (사용자 요청 2026-11-29: easier to read than
+// three small boxes); 점심 is the same row as a check. Given the counts, a row also says how many chose it and a bar
+// behind it shows that share of everyone who answered. The live CSP blocks style attributes, so the bar is an SVG sized
+// by its viewBox (countsBlock). The demo's share.js draws the same markup.
+function choiceRow(type, name, value, checked, label, n, total) {
+  const bar = total ? `<svg class="choice-bar" viewBox="0 0 ${total} 1" preserveAspectRatio="none" aria-hidden="true"><rect width="${n}" height="1"/></svg>` : '';
+  return `<label class="public-choice"><input type="${type}" name="${name}"${value ? ` value="${value}"` : ''}${checked ? ' checked' : ''}${type === 'radio' ? ' required' : ''}><span>${bar}<i class="choice-mark" aria-hidden="true"></i><b>${esc(label)}</b>${total ? `<small>${n}명</small>` : ''}</span></label>`;
+}
+
+function choiceFields(event, vote, lunchLabel, slots = ['early', 'late', 'no'], counts = null) {
+  const total = counts ? Math.max(counts.early + counts.late + counts.no, 1) : 0;
+  return `<fieldset class="public-choices"><legend>참석</legend><div class="public-choice-list">${slots.map(slot =>
+    choiceRow('radio', 'slot', slot, vote?.slot === slot, voteLabel(slot, event), counts?.[slot] ?? 0, total)).join('')}</div></fieldset>
+    <div class="public-choice-list">${choiceRow('checkbox', 'lunch', '', vote?.lunch, lunchLabel, counts?.lunch ?? 0, total)}</div>`;
+}
+
+// Under the answer rows the counts are already in place: one line for the total and that names stay hidden.
+function countsSummary(counts) {
+  if (!counts) return '';
+  const answered = counts.early + counts.late + counts.no;
+  return `<p class="member-counts-note">${answered ? `응답 ${answered}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}` : '아직 응답이 없어요'} · 누가 응답했는지는 보이지 않아요</p>`;
 }
 
 /* Member screens: the demo's public share card (share.css). */
@@ -306,7 +322,8 @@ export function memberVoteScreen(event, vote, eligible, voteSaved = false, signe
   // first screen above the tab bar instead of below it.
   return memberPage(memberCard('vote', event.cancelled ? '취소된 일정' : '참석 투표', event.title, '', facts + notes
     + (capacityInfo(event) ? `<p class="public-form-note">${capacityInfo(event)}</p>` : '')
-    + voteResponse(event, vote, eligible, voteSaved, signedIn) + countsBlock(event.counts, event)), { back: ['event', '일정'] });
+    + voteResponse(event, vote, eligible, voteSaved, signedIn)
+    + (event.canVote && eligible && signedIn && !event.cancelled ? countsSummary(event.counts) : countsBlock(event.counts, event))), { back: ['event', '일정'] });
 }
 
 // The answer part of a vote: the member's own form (or why there is none). The organisers' 일정 상세 shows the same
@@ -325,7 +342,7 @@ function voteResponse(event, vote, eligible, voteSaved = false, signedIn = true)
   } else if (event.canVote && eligible) {
     response = `<form class="public-form" data-form="vote" data-id="${esc(event.id)}">${current}
       ${event.capacity ? '<p class="public-form-note">정원이 차면 참석 응답은 대기로 등록돼요. 자리가 나면 순서대로 확정돼요.</p>' : ''}
-      ${choiceFields(event, vote, '점심 함께해요')}
+      ${choiceFields(event, vote, '점심 함께해요', undefined, event.counts)}
       <p class="inline-error" role="alert" hidden></p>
       <button class="share-button share-button--primary" type="submit">${vote ? '응답 변경' : '응답 저장'}</button>
       ${vote ? '<button class="share-button share-button--secondary" type="button" data-action="cancel-vote">응답 취소</button>' : ''}</form>`;

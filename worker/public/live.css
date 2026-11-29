@@ -150,7 +150,7 @@ button[data-pending]:not([hidden])::after { content: ''; position: absolute; ins
 /* 내 응답 in the organisers' 일정 상세 (views.mjs eventScreen): the vote form is the panel's body, no divider above it. */
 #my-vote .public-form { margin-top: 0; padding-top: 0; border-top: 0; }
 .message-actions { margin-top: var(--space-16); }
-.member-back, .member-record-link, .public-choice, .public-lunch, .public-form button { touch-action: manipulation; }
+.member-back, .member-record-link, .public-choice, .public-form button { touch-action: manipulation; }
 
 /* Club sign-in uses the dialog over the current schedule, notice or home. */
 .club-login-dialog { width: min(400px, calc(100% - 2 * var(--space-16))); --focus: var(--neutral-ink); }

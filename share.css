@@ -282,8 +282,7 @@
   background: var(--gray-300);
 }
 
-.share-dialog-actions,
-.public-choice-row {
+.share-dialog-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12);
@@ -566,37 +565,98 @@
   opacity: 0;
 }
 
-.public-choice span {
+/* 카카오톡 투표 화면처럼 (사용자 요청 2026-11-29): one full-width row per answer, a round mark at the left, the label in
+   18px and, with counts, "n명" at the right over a bar of that answer's share. A chosen row: a lime mark with a black check
+   and a black edge; its bar turns lime too, so "mine" reads at a glance. */
+.public-choice-list {
   display: grid;
-  min-height: 46px;
-  place-items: center;
-  padding: var(--space-8);
+  gap: var(--space-8);
+}
+
+.public-choice span {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
   border: 1px solid var(--field-line);
   border-radius: 10px;
   color: var(--ink);
-  font-size: var(--t3);
-  font-weight: 600;
-  text-align: center;
+  font-size: var(--t2);
   cursor: pointer;
 }
 
-.public-choice input:checked + span {
-  border-color: var(--court);
-  background: var(--accent-soft);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--court);
-}
-
-.public-choice-slots {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.public-lunch {
-  display: flex;
-  min-height: var(--touch-target, 44px);
-  align-items: center;
-  gap: var(--space-8);
+.public-choice b {
+  flex: 1;
+  min-width: 0;
   font-weight: 600;
+}
+
+.public-choice small {
+  color: var(--ink);
+  font-size: var(--t3);
+  font-variant-numeric: tabular-nums;
+}
+
+.choice-mark {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--field-line);
+  border-radius: 50%;
+  background: var(--white);
+}
+
+.choice-mark::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 3px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--ink);
+  border-width: 0 2.5px 2.5px 0;
+  rotate: 45deg;
+  opacity: 0;
+}
+
+.choice-bar {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+
+.choice-bar rect {
+  fill: var(--gray-200);
+}
+
+.public-choice input:checked + span {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.public-choice input:checked + span .choice-mark {
+  border-color: var(--ink);
+  background: var(--lime);
+}
+
+.public-choice input:checked + span .choice-mark::after {
+  opacity: 1;
+}
+
+.public-choice input:checked + span .choice-bar rect {
+  fill: color-mix(in srgb, var(--lime) 60%, var(--white));
+}
+
+/* The one total line under the form (countsSummary): the same room as between the form's own parts. */
+.public-form + .member-counts-note {
+  margin-top: var(--space-16);
 }
 
 .public-form-note {
@@ -724,7 +784,7 @@
 .main-content .public-event-facts { gap: var(--space-4); padding: 0; border-radius: 0; background: none; }
 .main-content .public-event-facts dd { font-weight: 400; }
 .main-content .public-receipt { padding: 0; border-radius: 0; background: none; }
-.main-content .public-choice span { min-height: 56px; transition: background-color var(--dur-quick), border-color var(--dur-quick); }
+.main-content .public-choice span { transition: border-color var(--dur-quick); }
 .main-content .member-count-bar { height: 6px; }
 .main-content .member-list:not(.member-record-card) { overflow: visible; border: 0; border-radius: 0; background: none; }
 .main-content .member-list:not(.member-record-card) > .public-share-content { padding: 0; }

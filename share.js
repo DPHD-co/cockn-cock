@@ -100,6 +100,26 @@
       </div>`;
   }
 
+  // Whether the form below is drawn (the live memberVoteScreen's canVote && eligible && signedIn): then the counts sit
+  // in its answer rows and only countsSummary follows; otherwise countsBlock draws them.
+  function answering(event, state, helpers) {
+    return !event.cancelled && event.pollOpen && !event.finalized
+      && !(helpers.deadlinePassed ? helpers.deadlinePassed(event) : event.deadline < helpers.today)
+      && event.roster.some(id => state.members.some(member => member.id === id));
+  }
+
+  // One full-width answer row, as the live choiceRow (카카오톡 투표 화면, 사용자 요청 2026-11-29).
+  function choiceRow(type, name, value, checked, label, n, total, escape) {
+    const bar = total ? `<svg class="choice-bar" viewBox="0 0 ${total} 1" preserveAspectRatio="none" aria-hidden="true"><rect width="${n}" height="1"/></svg>` : '';
+    return `<label class="public-choice"><input type="${type}" name="${name}"${value ? ` value="${value}"` : ''}${checked ? ' checked' : ''}${type === 'radio' ? ' required' : ''}><span>${bar}<i class="choice-mark" aria-hidden="true"></i><b>${escape(label)}</b>${total ? `<small>${n}명</small>` : ''}</span></label>`;
+  }
+
+  function countsSummary(event) {
+    const counts = window.clubModel.counts(event);
+    const answered = counts.early + counts.late + counts.no;
+    return `<p class="member-counts-note">${answered ? `응답 ${answered}명${counts.waiting ? ` · 대기 ${counts.waiting}명` : ''}` : '아직 응답이 없어요'} · 누가 응답했는지는 보이지 않아요</p>`;
+  }
+
   function voteForm(event, state, helpers) {
     // 일정 취소 (FLOW.md 10), as the live memberVoteScreen: no form, and the notes above say why.
     if (event.cancelled) {
@@ -121,6 +141,8 @@
     const ownLunch = Boolean(receiptMember && event.lunch[receiptMember.id]);
     const waiting = receiptMember && window.clubModel.waitingPosition(event, receiptMember.id);
     const receiptVote = slots.find(([key]) => key === ownVote)?.[1] || '기존';
+    const counts = window.clubModel.counts(event);
+    const total = Math.max(counts.early + counts.late + counts.no, 1);
 
     return `
       <form class="public-form" data-form="public-vote" data-id="${helpers.escape(event.id)}">
@@ -142,14 +164,11 @@
         ${event.capacity ? '<p class="public-form-note">정원이 차면 참석 응답은 대기로 등록돼요. 자리가 나면 순서대로 확정돼요.</p>' : ''}
         <fieldset class="public-choices">
           <legend>참석</legend>
-          <div class="public-choice-row public-choice-slots">
-            ${slots.map(([key, label]) => `<label class="public-choice">
-              <input type="radio" name="vote" value="${key}" required${ownVote === key ? ' checked' : ''}>
-              <span>${escape(label)}</span>
-            </label>`).join('')}
+          <div class="public-choice-list">
+            ${slots.map(([key, label]) => choiceRow('radio', 'vote', key, ownVote === key, label, counts[key], total, escape)).join('')}
           </div>
         </fieldset>
-        <label class="public-lunch"><input type="checkbox" name="lunch"${ownLunch ? ' checked' : ''}> 점심 함께해요</label>
+        <div class="public-choice-list">${choiceRow('checkbox', 'lunch', '', ownLunch, '점심 함께해요', counts.lunch, total, escape)}</div>
         <button class="share-button share-button--primary" type="submit">${receiptMember ? '내 응답 변경' : '응답 보내기'}</button>
         ${receiptMember ? `<button class="share-button share-button--secondary" type="button" data-action="cancel-public-vote" data-id="${escape(event.id)}">응답 취소</button>` : ''}
       </form>`;
@@ -192,7 +211,7 @@
         ${item.notes ? `<p class="public-share-body">${escape(item.notes)}</p>` : ''}
         ${item.capacity ? (() => { const c = window.clubModel.counts(item); return `<p class="public-form-note">정원 ${item.capacity}명 · 확정 ${c.early + c.late}명${c.waiting ? ` · 대기 ${c.waiting}명` : ''}</p>`; })() : ''}
         ${voteForm(item, state, helpers)}
-        ${countsBlock(item, escape)}`
+        ${answering(item, state, helpers) ? countsSummary(item) : countsBlock(item, escape)}`
       : `<p class="public-share-body">${escape(item.body)}</p>`;
 
     return memberPage(`
