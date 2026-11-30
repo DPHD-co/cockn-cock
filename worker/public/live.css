@@ -17,7 +17,7 @@ body:has(.admin-app) .site-header { display: none; }
 .site-header .brand { margin: 0; min-width: var(--touch-target); min-height: var(--touch-target); }
 .site-header .brand-mark { width: 38px; height: 38px; }
 .current-club { min-width: 0; min-height: var(--touch-target); display: grid; align-content: center; line-height: 1.2; }
-.current-club strong { font-size: var(--t2); letter-spacing: -.04em; }
+.current-club strong { font-size: var(--t2); }
 .current-club small { color: var(--muted); font-size: var(--t3); margin-top: var(--space-2); }
 .current-club small:empty { display: none; }
 .current-club :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -194,7 +194,7 @@ button[data-pending]:not([hidden])::after { content: ''; position: absolute; ins
   background-image: linear-gradient(#171717c7, #171717c7), url("/assets/court.webp");
   background-position: center, right center; background-size: cover; background-blend-mode: normal, luminosity;
 }
-.hero h1 { font-size: clamp(2rem, 6vw, 3.1rem); font-weight: 600; letter-spacing: -.055em; }
+.hero h1 { font-size: clamp(2rem, 6vw, 3.1rem); font-weight: 600; }
 .hero .tagline { display: flex; align-items: center; gap: var(--space-8); color: var(--lime); font-size: var(--t3); font-weight: 600; }
 .hero .tagline::before { content: ''; inline-size: .9rem; block-size: 3px; border-radius: 3px; background: var(--lime); }
 .hero-meta { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); color: var(--gray-100); }
