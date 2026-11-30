@@ -71,7 +71,7 @@
   const pinLimit = 3;
   const kindLabels = {regular:'정기', flash:'번개', match:'대회', social:'모임'};
   const helpers = {escape, icon, dateLabel, addDays, today, counts, attendanceCounts, stats, avatar, deadlinePassed, settlement, qualification, brandAsset,
-    flowEvents, flowFacts, finishedEvents, pinMark, kindPrefix, kindLabels, defaultTab, pinLimit, flowNow, calendar, selectedCalendarDate, eventDone, onlyUnmarked, justChecked};
+    flowEvents, flowFacts, stageLine, finishedEvents, pinMark, kindPrefix, kindLabels, defaultTab, pinLimit, flowNow, calendar, selectedCalendarDate, eventDone, onlyUnmarked, justChecked};
   let currentRoute = {page:'home'};
   let dialogTrigger;
   let toastTimer;
@@ -316,19 +316,39 @@
     return event.date > today ? 'poll' : event.date === today ? 'attendance' : 'settlement';
   }
   // What one unfinished event shows in the 운영 홈 rows and the 일정 list (the live flowFacts).
-  function flowFacts(event) {
+  // 시안 (일정 섹션 정보 순서): the row says what to do first; when it is (date, day and start) moves to its own column
+  // (member-label.mjs eventWhen). due: today, a vote closing within a day, or a wrap-up still open — said in black 600
+  // (.state-due), the rest grey. Each part keeps its words together and the line breaks only at " · ".
+  function deadlineText(event) {
+    const days = Math.round((Date.parse(event.deadline) - Date.parse(today)) / 86400000);
+    const [, month, day] = event.deadline.split('-').map(Number);
+    return `${days === 0 ? '오늘' : days === 1 ? '내일' : `${month}.${day}`} ${event.deadlineTime || '23:59'}`;
+  }
+  function stageParts(event, head = false) {
     const stage = flow.eventStage(flowEvent(event), flowNow);
     const late = Math.round((Date.parse(today) - Date.parse(event.date)) / 86400000);
     const waiting = counts(event).pending;
-    const stands = {
-      draft:'공개 전',
-      waiting:'투표 닫힘',
-      voting:`투표 중 · 미응답 ${waiting}명`,
-      closed:`투표 마감 · 미응답 ${waiting}명`,
-      today:'오늘 · 출석 체크',
-      wrapup:`마무리 전 · ${late}일 지남`
+    const deadline = `${event.deadline}T${event.deadlineTime || '23:59'}`;
+    const soon = stage === 'voting' && deadline <= new Date(Date.parse(`${flowNow.minute}:00Z`) + 86400000).toISOString().slice(0, 16);
+    const parts = {
+      cancelled:[head ? '취소한 일정' : '취소'], done:['마무리 완료'],
+      draft:head ? ['공개 전', '회원에게 보이지 않아요'] : ['공개 전'],
+      waiting:['투표 닫힘'],
+      voting:head ? ['투표 중', `${deadlineText(event)} 마감`] : [`미응답 ${waiting}명`, `${deadlineText(event)} 마감`],
+      closed:head ? ['투표 마감'] : ['투표 마감', `미응답 ${waiting}명`],
+      today:['오늘', '출석 체크'],
+      wrapup:['마무리 전', `${late}일 지남`]
     }[stage];
-    return {stage, title:`${pinMark(event)}${escape(event.title)}`, detail:escape(`${kindPrefix(event)}${dateLabel(event.date)} ${event.time} · ${stands}`)};
+    const due = soon || stage === 'today' || stage === 'wrapup';
+    return {stage, due, html:parts.map(part => `<span class="state-word ${due ? 'state-due' : 'state-quiet'}">${escape(part)}</span>`).join(' · ')};
+  }
+  function flowFacts(event) {
+    const { stage, due, html } = stageParts(event);
+    return {stage, due, title:`${pinMark(event)}${escape(event.title)}`, detail:`${kindPrefix(event) ? escape(kindPrefix(event)) : ''}${html}`};
+  }
+  // 일정 머리의 지금 상황 (시안): the row's words, with the deadline of an open vote.
+  function stageLine(event) {
+    return stageParts(event, true).html;
   }
   // 일정 달력 (worker/public/calendar.mjs, built into calendar.js): the live month grid; the past, the finished and the
   // cancelled quiet. ui.calendarMonth is the month picked, this month when none was.
