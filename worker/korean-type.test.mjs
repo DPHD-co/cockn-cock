@@ -1,5 +1,5 @@
 // 한글 조판 (DESIGN.md 2, 사용자 지정 2026-11-30): 한글이 들어가는 글자에 영문식 자간·줄 간격을 걸지 않는다.
-// - 자간은 0. 음수 자간은 영문·숫자만 있는 요소에만 쓴다 (W3C klreq 7.3.1, 원티드 산스 문서, KRDS).
+// - 자간은 0. 음수·양수 자간은 영문·숫자만 있는 요소에만 쓴다 (W3C klreq 7.3.1, 원티드 산스 문서, KRDS).
 // - 두 줄 이상 접힐 수 있는 한글의 줄 간격 하한은 "한글 잉크 높이 + 0.47em"이다. assets/fonts 파일에서 잰 잉크 높이
 //   (가·한·를 평균)는 넥센타이어 0.886em, 원티드 산스 400 0.848em · 600 0.867em이라 하한은 1.36 / 1.32 / 1.34다.
 //   20px보다 작은 글이 두 줄 이상 접히면 1.5 이상이다(KRDS). 이 검사는 1.32 밑의 줄 간격을 막는다.
@@ -9,6 +9,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const files = ['styles.css', 'share.css', 'worker/public/live.css', 'platform/platform.css', 'platform/theme.css'];
+// 자간을 둬도 되는 곳: 영문·숫자만 있는 글자. 이유를 함께 적는다.
+const latinOnly = [
+  [/^\.today-label$/, '오늘 일정 표시 "TODAY" (영문 대문자)'],
+];
 // 1.32보다 낮아도 되는 곳: 한 줄로만 쓰는 글자. 이유를 함께 적는다.
 const oneLine = [
   [/^\.btn$/, '버튼은 white-space: nowrap'],
@@ -25,12 +29,13 @@ function rules(css) {
     .map(([, selector, body]) => [selector.trim().replace(/\s+/g, ' '), body]);
 }
 
-test('no negative letter-spacing on text that can hold Korean', async () => {
+test('no letter-spacing other than 0 on text that can hold Korean', async () => {
   const stray = [];
   for (const file of files) {
     for (const [selector, body] of rules(await readFile(file, 'utf8'))) {
       for (const [, value] of body.matchAll(/(?<![-\w])letter-spacing\s*:\s*([^;}]+)/g)) {
-        if (/^-/.test(value.trim())) stray.push(`${file}: ${selector.slice(-60)} { letter-spacing: ${value.trim()} }`);
+        if (/^(?:0(?:\.0+)?(?:em|rem|px)?|normal)$/.test(value.trim()) || latinOnly.some(([where]) => where.test(selector))) continue;
+        stray.push(`${file}: ${selector.slice(-60)} { letter-spacing: ${value.trim()} }`);
       }
     }
   }
