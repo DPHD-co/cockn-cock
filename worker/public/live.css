@@ -213,6 +213,13 @@ button[data-pending]:not([hidden])::after { content: ''; position: absolute; ins
 /* 운영진 추가: the name and its button share a line where they fit. 해지·정지 open a confirm step without script. */
 .console-inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); }
 .console-inline-form .form-field { flex: 1 1 12rem; }
+/* 운영진 줄의 생년월일 칸 (#134): on a wide screen the name, the field and its buttons share one line; on a phone the
+   field and buttons drop under the name and the field narrows, so the row never pushes the page wider than the screen
+   (iPhone 13 567px, 2026-12-01). The width is set because WebKit sized the bare field from its font at 352px. */
+.console-page .name-list li { flex-wrap: wrap; row-gap: 0; }
+.console-page .name-actions { flex: 0 1 auto; min-width: 0; margin-block: var(--space-4); margin-left: auto; }
+.name-actions > .console-inline-form { flex-wrap: nowrap; min-width: 0; }
+.name-actions > .console-inline-form input { width: 12em; min-width: 0; }
 .table-actions form { display: inline-block; vertical-align: top; }
 .table-actions form + .btn { margin-left: var(--space-4); }
 .console-confirm { display: inline-grid; justify-items: end; vertical-align: top; }
