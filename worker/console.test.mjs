@@ -371,6 +371,12 @@ test('/go opens a club from its address, and only an open one', async t => {
     assert.equal(missing.status, 404, path);
     assert.match(await missing.text(), /모임 주소를 찾을 수 없어요/);
   }
+  // An error page wears the release's live stylesheet and the share card, not the browser's default serif (DESIGN.md 2).
+  const missingHtml = await (await receive('/go?club=nobody')).text();
+  assert.ok(missingHtml.includes(`<link rel="stylesheet" href="${style}">`));
+  assert.match(missingHtml, /<div class="public-share-card"><h1>모임 주소를 찾을 수 없어요<\/h1><p class="public-share-body">/);
+  assert.match(missingHtml, /넣거나, <span class="state-word">\/clubs\/<\/span> 뒤의/, 'the address never breaks after its first slash');
+  assert.match(missingHtml, /<a class="btn btn-secondary" href="\/#login">콕콕콕! 홈으로<\/a>/);
   assert.equal((await receive('/go', { method: 'POST', form: {} })).status, 405);
   const cookie = cookieOf(await signIn({ id: 'console-fixture', password }));
   await receive('/console/clubs/second-club/status', { method: 'POST', form: { status: 'suspended' }, cookie });
