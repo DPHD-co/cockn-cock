@@ -191,6 +191,7 @@ main.page-width { padding-block: var(--space-24) var(--space-64); }
   border-radius: var(--control-radius);
   background: var(--surface);
   color: var(--ink);
+  font-family: inherit; /* <button>인 '들어가기'가 브라우저 기본 서체(Arial·system-ui)로 그려지던 것 */
   font-size: .94rem;
   font-weight: 750;
 }

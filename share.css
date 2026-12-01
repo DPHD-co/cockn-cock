@@ -293,6 +293,8 @@
   border-radius: var(--control-radius);
   font: inherit;
   font-weight: 600;
+  /* 놓인 문단의 줄 간격(공유 본문 1.65)을 물려받으면 크롬에서 글자가 0.7px 뜬다. .btn과 같은 이유로 normal. */
+  line-height: normal;
   text-align: center;
   cursor: pointer;
 }

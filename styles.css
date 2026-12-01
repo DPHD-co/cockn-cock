@@ -94,7 +94,9 @@ p { line-height: 1.58; }
 .page-description { color: var(--muted); margin-top: var(--space-8); font-size: var(--t3); line-height: 1.58; word-break: keep-all; }
 .page-actions, .panel-actions { display: flex; align-items: center; gap: var(--space-12); flex-wrap: wrap; }
 
-.btn { min-height: 41px; display: inline-flex; gap: var(--space-8); align-items: center; justify-content: center; padding: var(--space-8) var(--space-12); border: 1px solid transparent; border-radius: var(--control-radius); font-size: var(--t3); font-weight: 600; white-space: nowrap; line-height: 1.25; transition: background .16s; }
+/* 버튼 글자 세로 가운데 (DESIGN.md 2, 2026-12-01 실측): 줄 높이 normal = 서체 높이 그대로라 나눌 줄 간격이 없다.
+   1.25(20px)였을 때 크롬은 서체 높이를 19px로 반올림하고 남는 1px을 아래에 둬 글자가 0.5px 더 떴다(사파리는 반씩). */
+.btn { min-height: 41px; display: inline-flex; gap: var(--space-8); align-items: center; justify-content: center; padding: var(--space-8) var(--space-12); border: 1px solid transparent; border-radius: var(--control-radius); font-size: var(--t3); font-weight: 600; white-space: nowrap; line-height: normal; transition: background .16s; }
 .btn svg { flex: none; }
 /* 주요 버튼은 짙은 코트 초록 (사용자 결정 2026-11-27: 초록 포인트 버튼은 어둡게). */
 .btn-primary { background: var(--court); color: #fff; }
@@ -437,7 +439,8 @@ button.name-chip { cursor: pointer; }
 
 .event-notes { color: var(--muted); white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--space-24) 0 var(--space-16); border-bottom: 1px solid var(--line); }
-.tabs :is(a, button) { display: grid; place-items: center; min-height: 48px; margin-bottom: -1px; padding-inline: var(--space-4); border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: var(--t3); text-align: center; }
+/* 위 2px = 아래 표시선 2px: 글자가 칸 전체의 가운데에 온다. 위아래 여백을 정해 사파리 기본 버튼 여백(위 2·아래 3)도 지운다. */
+.tabs :is(a, button) { display: grid; place-items: center; min-height: 48px; margin-bottom: -1px; padding: var(--space-2) var(--space-4) 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: var(--t3); text-align: center; }
 .tabs :is(a, button)[aria-current="page"] { border-color: var(--court); color: var(--neutral-ink); font-weight: 600; }
 /* 숫자 칸 (총괄 콘솔, 단순화 8): no box per number inside the club's panel, a grey label over the number. */
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: var(--space-12) var(--space-16); }
