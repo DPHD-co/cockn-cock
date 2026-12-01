@@ -444,7 +444,8 @@ function page(style, main, signedInNow = false) {
 }
 
 // The versioned live stylesheet of this release, as the club page (one shell since ROLES.md 2단계) references it.
-async function stylesheet(env, url) {
+// worker/index.mjs's error pages use it too.
+export async function stylesheet(env, url) {
   const shell = await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin)));
   if (!shell.ok) return null;
   return (await shell.text()).match(/href="(\/club-ui\/[a-f0-9]{20}\/live\.css)"/)?.[1] ?? null;

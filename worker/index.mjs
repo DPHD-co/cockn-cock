@@ -1,7 +1,7 @@
 import { renderCatalog } from '../platform/catalog.mjs';
 import { CLUBS, PLATFORM_NAME, SHARE_IMAGE_VERSION } from '../platform/clubs.mjs';
 import { handleApi, shareSummary } from './api.mjs';
-import { consolePage } from './console.mjs';
+import { consolePage, stylesheet } from './console.mjs';
 import { findClub, legacyIndex, scopeEnv, slugPattern } from './scope.mjs';
 
 const clubPath = /^\/clubs\/([a-z0-9][a-z0-9-]{0,63})(\/.*)?$/;
@@ -74,8 +74,28 @@ function htmlResponse(request, html, {
   return new Response(request.method === 'HEAD' ? null : html, { status, headers: pageHeaders(headers, cacheControl) });
 }
 
-function errorPage(request, status, title, detail = '') {
-  return htmlResponse(request, `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escape(title)} · ${escape(PLATFORM_NAME)}</title><body><main><h1>${escape(title)}</h1>${detail ? `<p>${escape(detail)}</p>` : ''}<p><a href="/#login">${escape(PLATFORM_NAME)} 홈으로</a></p></main></body></html>`, { status });
+// The console's notice (worker/console.mjs): this release's live stylesheet and the share card, so an error page has the
+// club page's 서체 and 줄 간격 (DESIGN.md 2) instead of the browser's default serif. Without the shell, the plain page.
+async function errorPage(request, env, status, title, detail = '') {
+  const style = await stylesheet(env, new URL(request.url));
+  // '/clubs/' is one address: a line may break after its first slash, which leaves '/' and 'clubs/' on two lines.
+  const body = escape(detail).replace('/clubs/', '<span class="state-word">/clubs/</span>');
+  const head = style ? `
+  <meta name="theme-color" content="#f5f5f5">
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/shuttlecock-icon-96.png">
+  <link rel="stylesheet" href="${escape(style)}">` : '';
+  return htmlResponse(request, `<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escape(title)} · ${escape(PLATFORM_NAME)}</title>${head}
+</head>
+<body>
+  <main class="public-share-page"><div class="public-share-card"><h1>${escape(title)}</h1>${detail ? `<p class="public-share-body">${body}</p>` : ''}
+    <div class="form-actions message-actions"><a class="btn btn-secondary" href="/#login">${escape(PLATFORM_NAME)} 홈으로</a></div></div></main>
+</body>
+</html>`, { status });
 }
 
 function apiError(request, status, error) {
@@ -121,7 +141,7 @@ function recentCookie(url, club) {
 async function clubPage(request, env, url, club, share, summary = null) {
   const tags = share ? shareTags(url, club, share[1], summary) : '';
   const index = await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin)));
-  if (!index.ok) return errorPage(request, 503, '화면을 불러올 수 없어요');
+  if (!index.ok) return errorPage(request, env, 503, '화면을 불러올 수 없어요');
   const html = (await index.text())
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escape(club.name)} · ${escape(PLATFORM_NAME)}</title>`)
     .replace('<!-- club-context -->', () => clubContext(club))
@@ -184,8 +204,8 @@ export function createWorker(legacyClubs = CLUBS, { legacyClub = 'suncok19' } = 
         const slug = (link ? link[1] : typed).trim().replace(/^\/+|\/+$/g, '').toLowerCase();
         const club = slug.length <= 64 && slugPattern.test(slug) ? await findClub(env, slug) : null;
         if (club?.status === 'active') return Response.redirect(new URL(`/clubs/${slug}/`, url.origin), 303);
-        if (club) return errorPage(request, 403, '이 모임은 지금 쉬고 있어요', '총괄 관리자에게 문의해 주세요.');
-        return errorPage(request, 404, '모임 주소를 찾을 수 없어요', '카톡으로 받은 링크를 그대로 붙여 넣거나, /clubs/ 뒤의 영문 주소를 넣어 주세요.');
+        if (club) return errorPage(request, env, 403, '이 모임은 지금 쉬고 있어요', '총괄 관리자에게 문의해 주세요.');
+        return errorPage(request, env, 404, '모임 주소를 찾을 수 없어요', '카톡으로 받은 링크를 그대로 붙여 넣거나, /clubs/ 뒤의 영문 주소를 넣어 주세요.');
       }
       if (path === '/') {
         if (!canView(request)) return methodNotAllowed();
@@ -206,7 +226,7 @@ export function createWorker(legacyClubs = CLUBS, { legacyClub = 'suncok19' } = 
 
       const matched = clubPath.exec(path);
       if (!matched) {
-        if (path === '/clubs' || path.startsWith('/clubs/')) return errorPage(request, 404, '모임을 찾을 수 없어요');
+        if (path === '/clubs' || path.startsWith('/clubs/')) return errorPage(request, env, 404, '모임을 찾을 수 없어요');
         return env.ASSETS.fetch(request);
       }
 
@@ -214,19 +234,19 @@ export function createWorker(legacyClubs = CLUBS, { legacyClub = 'suncok19' } = 
       const isApi = remainder === '/api' || remainder.startsWith('/api/');
       const club = slugPattern.test(slug) ? await findClub(env, slug) : null;
       if (club === undefined) {
-        return isApi ? apiError(request, 503, '모임 운영 설정을 확인해 주세요.') : errorPage(request, 503, '모임을 준비 중이에요');
+        return isApi ? apiError(request, 503, '모임 운영 설정을 확인해 주세요.') : errorPage(request, env, 503, '모임을 준비 중이에요');
       }
       if (!club) {
-        return isApi ? apiError(request, 404, '모임을 찾을 수 없어요.') : errorPage(request, 404, '모임을 찾을 수 없어요');
+        return isApi ? apiError(request, 404, '모임을 찾을 수 없어요.') : errorPage(request, env, 404, '모임을 찾을 수 없어요');
       }
       // A club the 총괄 paused keeps its records; its pages and API only say so (PLATFORM.md 모임 발급).
       if (club.status !== 'active') {
         return isApi ? apiError(request, 403, '이 모임은 지금 쉬고 있어요. 총괄 관리자에게 문의해 주세요.')
-          : errorPage(request, 403, '이 모임은 지금 쉬고 있어요', '총괄 관리자에게 문의해 주세요.');
+          : errorPage(request, env, 403, '이 모임은 지금 쉬고 있어요', '총괄 관리자에게 문의해 주세요.');
       }
       const scoped = await scopeEnv(club, oldClubs, env);
       if (!scoped) {
-        return isApi ? apiError(request, 503, '모임 운영 설정을 확인해 주세요.') : errorPage(request, 503, '모임을 준비 중이에요');
+        return isApi ? apiError(request, 503, '모임 운영 설정을 확인해 주세요.') : errorPage(request, env, 503, '모임을 준비 중이에요');
       }
 
       if (isApi) {
@@ -238,7 +258,7 @@ export function createWorker(legacyClubs = CLUBS, { legacyClub = 'suncok19' } = 
         return canView(request) ? clubManifest(request, club) : methodNotAllowed();
       }
       const share = sharePath.exec(remainder);
-      if (!share && !['', '/', '/admin', '/admin/'].includes(remainder)) return errorPage(request, 404, '공유 내용을 찾을 수 없어요');
+      if (!share && !['', '/', '/admin', '/admin/'].includes(remainder)) return errorPage(request, env, 404, '공유 내용을 찾을 수 없어요');
       if (!canView(request)) return methodNotAllowed();
       if (remainder !== '/' && !share) {
         // '/admin/' was the 운영 화면 until ROLES.md 2단계; a bookmark or home-screen app there opens the one club page
