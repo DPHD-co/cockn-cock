@@ -537,7 +537,7 @@ test('the root is the intro home and lists no clubs; a club page remembers itsel
   assert.doesNotMatch(html, /FIRST_DB|FIRST_ADMIN|FIRST_PEPPER/);
   // The live home links to no club; its one 가상 체험 link opens the public demo's own intro (platform/catalog.mjs).
   assert.doesNotMatch(html, /href="[^"]*\/clubs\//);
-  assert.match(html, /<a class="try-link" href="https:\/\/dphd-co\.github\.io\/cockn-cock\/">가상 체험 열기<\/a>/);
+  assert.match(html, /<a class="try-link" href="https:\/\/h-nkgs\.github\.io\/cockn-cock\/">가상 체험 열기<\/a>/);
 });
 
 test('a UI file of another release answers 404 without the year-long cache of the files that exist', async t => {
