@@ -1,0 +1,72 @@
+name: Deploy live Worker
+
+# main 에 머지되면 실사용 Worker(Cloudflare)를 배포한다 — 사람이 원래 폴더에서 `npm run deploy` 하던 일을 그대로 옮겼다.
+# 확인(최신 main·live 태그 역행 방지·운영 D1 마이그레이션 대기)·빌드·검증·배포·운영 주소 확인·live 태그 갱신은
+# 전부 scripts/deploy-live.mjs 가 한다. 여기서는 그 명령이 PC 에서 기대던 두 가지만 채운다:
+#   1) 운영 설정 worker/wrangler.production.local.json  ← 저장소 비밀 CLOUDFLARE_WORKER_CONFIG (파일 내용 그대로)
+#   2) Cloudflare 로그인                                ← 저장소 비밀 CLOUDFLARE_API_TOKEN (계정이 여럿이면 CLOUDFLARE_ACCOUNT_ID 도)
+# 회원 PIN 비밀값(CLUB_AUTH_PEPPER 등)은 이미 Worker 에 저장돼 있어 배포마다 다시 보내지 않는다(OPERATIONS.md).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # 배포 기록(live 태그)을 옮긴다
+
+# 한 번에 하나만. 실행 중에 새 머지가 오면 그 머지의 실행이 기다렸다가 최신 main 을 배포하고,
+# 앞선 실행은 deploy-live.mjs 가 「최신 main 이 아님」을 보고 배포 없이 성공으로 끝낸다.
+concurrency:
+  group: live-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: live
+      url: ${{ steps.origin.outputs.url }}
+    steps:
+      - name: Check deploy secrets
+        env:
+          WORKER_CONFIG: ${{ secrets.CLOUDFLARE_WORKER_CONFIG }}
+          API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          missing=""
+          [ -n "$WORKER_CONFIG" ] || missing="$missing CLOUDFLARE_WORKER_CONFIG"
+          [ -n "$API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          if [ -n "$missing" ]; then
+            echo "::error::배포 비밀이 없습니다:$missing — OPERATIONS.md 「자동 배포」대로 저장소 Settings → Secrets 에 넣은 뒤 이 실행을 다시 돌리세요. 실사용 사이트는 바뀌지 않았습니다."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # live 태그가 이 커밋의 조상인지 본다(역행 방지)
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Write production config
+        id: origin
+        env:
+          WORKER_CONFIG: ${{ secrets.CLOUDFLARE_WORKER_CONFIG }}
+        run: |
+          printf '%s' "$WORKER_CONFIG" > worker/wrangler.production.local.json
+          url=$(node -e "const c=JSON.parse(require('fs').readFileSync('worker/wrangler.production.local.json','utf8'));if(!c.vars?.CLUB_PUBLIC_ORIGIN)process.exit(1);console.log(c.vars.CLUB_PUBLIC_ORIGIN)") \
+            || { echo "::error::CLOUDFLARE_WORKER_CONFIG 가 JSON 이 아니거나 vars.CLUB_PUBLIC_ORIGIN 이 없습니다. 원래 폴더의 worker/wrangler.production.local.json 내용을 그대로 넣으세요."; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy (npm run deploy)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          LIVE_DEPLOY_SUPERSEDED_OK: '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm run deploy

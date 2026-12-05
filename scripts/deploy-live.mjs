@@ -1,5 +1,6 @@
 // One-step live release (AGENTS.md): only the merged main is checked, built, deployed and verified.
-// Usage: npm run deploy
+// Usage: npm run deploy  — GitHub Actions(.github/workflows/deploy.yml)가 main 머지마다 같은 명령을 돌린다.
+//   사람이 원래 폴더에서 돌려도 똑같이 동작한다(Actions 가 막혔을 때의 예비 경로).
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
@@ -57,6 +58,13 @@ const head = read('git', ['rev-parse', 'HEAD']);
 function checkReleaseOrder(when) {
   read('git', ['fetch', '--quiet', '--force', '--tags', 'origin', 'main']);
   const main = read('git', ['rev-parse', 'origin/main']);
+  if (head !== main && process.env.LIVE_DEPLOY_SUPERSEDED_OK === '1') {
+    // Actions: 이 실행이 도는 사이 main 에 새 머지가 들어왔다. 그 머지가 자기 실행을 하나 더 띄우고
+    // (deploy.yml 의 concurrency 가 가장 새 실행만 남긴다) 그 실행이 이 커밋까지 함께 배포한다.
+    // 실패로 끝내면 멀쩡한 머지가 빨갛게 보이므로, 배포하지 않고 이유를 남긴 채 성공으로 끝낸다.
+    console.log(`\n${when} GitHub main이 ${main.slice(0, 7)}(으)로 앞서 있습니다. 이 커밋(${head.slice(0, 7)})은 배포하지 않고, 최신 main 실행에 맡깁니다.`);
+    process.exit(0);
+  }
   if (head !== main) {
     stop(`${when} GitHub main이 ${main.slice(0, 7)}입니다. 지금 코드(${head.slice(0, 7)})는 최신 main이 아닙니다.`,
       '원래 폴더는 git pull --ff-only origin main, 작업 폴더는 git switch --detach origin/main 으로 맞춘 뒤 다시 실행하세요.');
@@ -83,10 +91,14 @@ if (!existsSync(config)) {
 }
 const origin = JSON.parse(readFileSync(config, 'utf8')).vars?.CLUB_PUBLIC_ORIGIN;
 if (!origin) stop(`${config}에 vars.CLUB_PUBLIC_ORIGIN이 없습니다.`, '운영 주소(https://…)를 설정에 넣으세요.');
-try {
-  if (!read('npx', ['wrangler', 'whoami']).includes('You are logged in')) throw new Error();
-} catch {
-  stop('Cloudflare에 로그인돼 있지 않습니다.', '터미널에서 npx wrangler login 을 실행하세요.');
+// Actions 는 API 토큰(CLOUDFLARE_API_TOKEN)으로 인증한다. 토큰 종류에 따라 whoami 문구가 달라
+// 여기서 거르지 않는다 — 바로 아래 운영 D1 조회가 토큰이 틀리면 실패해 같은 자리에서 멈춘다.
+if (!process.env.CLOUDFLARE_API_TOKEN) {
+  try {
+    if (!read('npx', ['wrangler', 'whoami']).includes('You are logged in')) throw new Error();
+  } catch {
+    stop('Cloudflare에 로그인돼 있지 않습니다.', '터미널에서 npx wrangler login 을 실행하세요.');
+  }
 }
 
 // Code that expects a newer schema than the production D1 has would fail every save, so it never ships first.

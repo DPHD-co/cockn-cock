@@ -82,7 +82,21 @@ npm run live:build
 npx wrangler deploy --config worker/wrangler.production.local.json --secrets-file worker/.dev.vars.production
 ```
 
-기존 설치의 화면을 업데이트할 때는 변경을 담은 커밋에서 Worker를 빌드하고 배포합니다. 화면·코드만 바뀐 릴리스는 머지한 `main`에서 `npm run deploy` 하나로 배포합니다. 이 명령은 한 컴퓨터에서 한 번에 하나만 실행됩니다(작업 폴더가 함께 쓰는 `.git/cockcockcock-deploy.lock`). 커밋하지 않은 변경이 있거나, GitHub `main`과 다른 코드거나, 지금 실사용에 있는 `live` 커밋보다 오래된 코드면 배포를 거부합니다. `main` 확인은 빌드 전과 Worker 업로드 직전에 두 번 합니다. 그다음 이번에 들어가는 변경 목록을 보여 준 뒤 빌드·검증·실사용 테스트 → Worker 배포 → 운영 주소의 화면 해시와 `live:verify` 확인 → `live` 태그 갱신 순서로 진행합니다. 작업 폴더(worktree)에서 실행하면 운영 설정 파일을 원래 폴더에서 복사해 씁니다. 문제가 있으면 `npx wrangler rollback --config worker/wrangler.production.local.json`으로 이전 버전을 되돌립니다. 단, D1 하나로 옮기기(#17, 2026-11-26) 이전 버전은 지운 옛 DB를 가리키므로 고르지 않습니다. D1 마이그레이션과 비밀 갱신은 이 명령에 포함하지 않습니다. 다만 운영 D1에 적용하지 않은 마이그레이션이 있으면 빌드 전에 멈춥니다(아래 D1 구조 변경). 운영 계정 변경이 포함된 릴리스에서는 비밀 갱신을 따로 수행합니다. 기존 회원의 PIN을 유지하려면 `CLUB_AUTH_PEPPER`를 보존합니다. 콘솔에서 만든 모임의 회원 번호도 이 값에서 파생하므로 바꾸면 모든 모임의 로그인이 끊깁니다. 운영 번호는 비밀값이 아니라 운영진 본인(번호 바꾸기)이나 총괄(재발급)이 바꿉니다. 썬콕19의 `CLUB_ADMIN_ID`·`CLUB_ADMIN_PIN`은 첫 로그인 때 운영진 계정으로 옮겨진 뒤에는 쓰이지 않습니다.
+기존 설치의 화면을 업데이트할 때는 변경을 담은 커밋에서 Worker를 빌드하고 배포합니다. 화면·코드만 바뀐 릴리스는 `main`에 머지하면 GitHub Actions(`.github/workflows/deploy.yml`)가 `npm run deploy`를 돌려 자동으로 배포합니다(아래 「자동 배포」). Actions를 쓸 수 없을 때는 원래 폴더에서 같은 명령을 직접 실행합니다. 이 명령은 한 컴퓨터에서 한 번에 하나만 실행됩니다(작업 폴더가 함께 쓰는 `.git/cockcockcock-deploy.lock`). 커밋하지 않은 변경이 있거나, GitHub `main`과 다른 코드거나, 지금 실사용에 있는 `live` 커밋보다 오래된 코드면 배포를 거부합니다. `main` 확인은 빌드 전과 Worker 업로드 직전에 두 번 합니다. 그다음 이번에 들어가는 변경 목록을 보여 준 뒤 빌드·검증·실사용 테스트 → Worker 배포 → 운영 주소의 화면 해시와 `live:verify` 확인 → `live` 태그 갱신 순서로 진행합니다. 작업 폴더(worktree)에서 실행하면 운영 설정 파일을 원래 폴더에서 복사해 씁니다. 문제가 있으면 `npx wrangler rollback --config worker/wrangler.production.local.json`으로 이전 버전을 되돌립니다. 단, D1 하나로 옮기기(#17, 2026-11-26) 이전 버전은 지운 옛 DB를 가리키므로 고르지 않습니다. D1 마이그레이션과 비밀 갱신은 이 명령에 포함하지 않습니다. 다만 운영 D1에 적용하지 않은 마이그레이션이 있으면 빌드 전에 멈춥니다(아래 D1 구조 변경). 운영 계정 변경이 포함된 릴리스에서는 비밀 갱신을 따로 수행합니다. 기존 회원의 PIN을 유지하려면 `CLUB_AUTH_PEPPER`를 보존합니다. 콘솔에서 만든 모임의 회원 번호도 이 값에서 파생하므로 바꾸면 모든 모임의 로그인이 끊깁니다. 운영 번호는 비밀값이 아니라 운영진 본인(번호 바꾸기)이나 총괄(재발급)이 바꿉니다. 썬콕19의 `CLUB_ADMIN_ID`·`CLUB_ADMIN_PIN`은 첫 로그인 때 운영진 계정으로 옮겨진 뒤에는 쓰이지 않습니다.
+
+## 자동 배포
+
+`main`에 머지될 때마다 GitHub Actions `Deploy live Worker`가 위의 `npm run deploy`를 그대로 실행합니다. 확인·빌드·검증·배포·운영 주소 확인·`live` 태그 갱신은 PC에서 돌릴 때와 같습니다. 실행 중에 새 머지가 들어오면 앞선 실행은 배포하지 않고 성공으로 끝나며, 최신 머지의 실행이 함께 배포합니다. 운영 D1에 적용하지 않은 마이그레이션이 있으면 실패로 멈추므로, 아래 「D1 구조 변경」대로 운영 D1을 먼저 바꾼 뒤 Actions에서 그 실행을 다시 돌립니다(Re-run).
+
+Actions가 PC 대신 쓰는 것은 두 가지이고, 저장소 Settings → Secrets and variables → Actions에 한 번 넣습니다.
+
+| 비밀 | 넣을 값 |
+| --- | --- |
+| `CLOUDFLARE_WORKER_CONFIG` | 원래 폴더의 `worker/wrangler.production.local.json` 내용 전체 |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare → My Profile → API Tokens → 「Edit Cloudflare Workers」 템플릿에 Account · D1 · Edit 권한을 더해 만든 토큰 |
+| `CLOUDFLARE_ACCOUNT_ID` (선택) | 토큰이 여러 계정에 걸치면 이 Worker의 계정 ID |
+
+회원 PIN 비밀값(`CLUB_AUTH_PEPPER` 등)과 총괄 로그인은 Worker에 이미 저장돼 있어 배포마다 보내지 않습니다. `worker/.dev.vars.production`은 Actions에 넣지 않습니다. 비밀이 없으면 실행은 어떤 비밀이 빠졌는지 적고 실패하며, 실사용 사이트는 바뀌지 않습니다. 주소 게이트웨이(`pages/`, 아래 「실사용 주소 배포」)는 자동 배포에 들어 있지 않습니다.
 
 ## D1 구조 변경
 
@@ -90,7 +104,7 @@ npx wrangler deploy --config worker/wrangler.production.local.json --secrets-fil
 
 1. 로컬에서 `npm run live:db`로 적용하고 `npm run live:test`와 화면으로 확인합니다. 마이그레이션은 기존 행을 넣은 상태에서 검사합니다(`worker/migrations.test.mjs`).
 2. 기존 행을 바꾸거나 표를 다시 만드는 마이그레이션이면 운영 DB를 내보내 백업합니다. 표만 새로 만드는 마이그레이션(예: `0004_console_sessions.sql`)은 기존 행을 건드리지 않습니다. 그다음 `npx wrangler d1 migrations apply DB --config worker/wrangler.production.local.json --remote`를 실행합니다. 이 명령은 **새 마이그레이션 파일이 있는 체크아웃**(PR 브랜치 작업 폴더나 머지한 `main`)에서 실행합니다. 설정의 마이그레이션 폴더가 그 설정 파일 옆의 `migrations/`라서, 파일이 없는 폴더에서는 적용할 것이 있어도 "No migrations to apply"로 보입니다.
-3. `npm run deploy`로 배포합니다.
+3. Actions의 배포 실행을 다시 돌리거나(Re-run) 원래 폴더에서 `npm run deploy`로 배포합니다.
 
 `0003_one_database.sql`(모든 모임이 D1 하나를 씀)은 이 순서 대신 [PLATFORM.md](PLATFORM.md)의 2단계 이전 절차로 새 D1에 옮깁니다.
 
@@ -109,7 +123,7 @@ npm run live:test && npm run live:build
 npm run live:verify -- https://cockcockcock.pages.dev
 ```
 
-마지막 명령은 운영 HTML, 정적 파일 해시, API 접근과 홈 화면 앱 주소를 검사합니다. 운영 화면에서 복사한 공유 주소를 `CLUB_VOTE_PATH`, `CLUB_NOTICE_PATH`에 지정하면 미리보기 경로와 실제 이미지 크기도 확인합니다. GitHub Actions는 가상 체험을 배포하고 실사용 Worker 빌드도 확인합니다. 실사용 Worker 공개는 별도 배포에서 이루어집니다.
+마지막 명령은 운영 HTML, 정적 파일 해시, API 접근과 홈 화면 앱 주소를 검사합니다. 운영 화면에서 복사한 공유 주소를 `CLUB_VOTE_PATH`, `CLUB_NOTICE_PATH`에 지정하면 미리보기 경로와 실제 이미지 크기도 확인합니다. GitHub Actions는 가상 체험을 배포하고, 머지마다 실사용 Worker도 배포합니다(「자동 배포」).
 
 최초 공개 URL에서는 회원 세션 없이 열었을 때 장소·일정 안내·공지 전체·내 기록이 내려오지 않고 투표 저장이 막히는지, 카톡 미리보기에는 공개한 일정·공지의 제목과 날짜(일정은 마감, 공지는 앞부분)만 보이고 비공개 기록은 모임명과 공유 유형만 보이는지 확인합니다. 가상 회원으로 투표하고 같은 모임의 운영진 화면에 반영되는지 확인합니다. 실제 초대 전에는 휴대전화에서 홈 화면 아이콘으로 운영진 페이지를 열고 로그인 유지도 점검합니다.
 
