@@ -51,7 +51,7 @@ const start = [
 
 // The public 가상 체험 on GitHub Pages (README.md). The live home links to its intro, whose links open the demo
 // screens, so no club's name or address shows here (PLATFORM.md). Change it with the Pages address.
-const publicDemoHome = 'https://koungsday.github.io/cockn-cock/';
+const publicDemoHome = 'https://dphd-co.github.io/cockn-cock/';
 
 // The intro home lists no clubs (PLATFORM.md): members and organisers arrive by their club's own link.
 // demo: { member, admin, share } same-site paths for the 가상 체험 links; only the demo build passes it. The live home
