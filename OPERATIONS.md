@@ -93,8 +93,16 @@ Actions가 PC 대신 쓰는 것은 두 가지이고, 저장소 Settings → Secr
 | 비밀 | 넣을 값 |
 | --- | --- |
 | `CLOUDFLARE_WORKER_CONFIG` | 원래 폴더의 `worker/wrangler.production.local.json` 내용 전체 |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare → My Profile → API Tokens → 「Edit Cloudflare Workers」 템플릿에 Account · D1 · Edit 권한을 더해 만든 토큰 |
+| `CLOUDFLARE_API_TOKEN` | 아래 순서로 만든 Cloudflare API 토큰 |
 | `CLOUDFLARE_ACCOUNT_ID` (선택) | 토큰이 여러 계정에 걸치면 이 Worker의 계정 ID |
+
+API 토큰은 Cloudflare → My Profile → API Tokens → Create token에서 만듭니다(2026-12-05 화면 기준).
+
+1. 정책 목록에서 「Edit Cloudflare Workers」를 누릅니다. Zone policy·Account policy·User policy 세 개가 채워집니다.
+2. Account policy의 계정 칸에서 이 Worker의 계정을 고릅니다. 비워 두면 요약으로 넘어가지 않습니다. 권한 검색에 `D1`을 넣어 Edit를 켭니다. 템플릿에는 D1이 없습니다.
+3. Zone policy는 지웁니다. 운영 설정에 `routes`가 없고 `workers_dev` 주소로만 배포해서 도메인 권한을 쓰지 않습니다(이 구성의 토큰으로 2026-12-05 자동 배포 성공). 남겨 두면 도메인을 골라야 하고, 고른 도메인의 Workers Routes 쓰기 권한까지 토큰에 붙습니다.
+4. 토큰 이름(필수)을 넣고 Client IP address filtering은 비워 둡니다.
+5. Continue to summary → Create Token 뒤 토큰을 복사해 `CLOUDFLARE_API_TOKEN`에 넣습니다. 터미널에서는 복사한 상태로 `pbpaste | gh secret set CLOUDFLARE_API_TOKEN -R H-NKGS/cockn-cock`를 실행하고 `pbcopy < /dev/null`로 클립보드를 비웁니다.
 
 회원 PIN 비밀값(`CLUB_AUTH_PEPPER` 등)과 총괄 로그인은 Worker에 이미 저장돼 있어 배포마다 보내지 않습니다. `worker/.dev.vars.production`은 Actions에 넣지 않습니다. 비밀이 없으면 실행은 어떤 비밀이 빠졌는지 적고 실패하며, 실사용 사이트는 바뀌지 않습니다. 주소 게이트웨이(`pages/`, 아래 「실사용 주소 배포」)는 자동 배포에 들어 있지 않습니다.
 
